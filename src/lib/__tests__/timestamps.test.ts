@@ -9,6 +9,7 @@ import {
   isLocateQuestion,
   parseTimeToSeconds,
   tokenize,
+  transcriptsForMessages,
   type TimedSegment,
 } from '@/lib/timestamps'
 
@@ -149,6 +150,48 @@ describe('alignTimestampsInMarkdown', () => {
     expect(times[2]).toBeLessThan(180)
   })
 
+  it('tempo giusto copiato dal modello: resta, anche se la voce precedente parla di altro', () => {
+    // Caso reale: "diglossia" a 14:32 veniva spostato sul Concilio di Tours
+    // citato nella voce precedente dell'elenco.
+    const text = [
+      '- Le reti neurali e il machine learning [01:10 Machine learning]',
+      '- La cucina e la pasta perfetta con il sale [02:00 Cucina]',
+    ].join('\n')
+    const out = alignTimestampsInMarkdown(text, transcript)
+    const times = [...out.matchAll(/\[(\d+:\d{2})/g)].map((m) => parseTimeToSeconds(m[1])!)
+    expect(times).toEqual([70, 120])
+  })
+
+  it('un tempo a metà frase viene agganciato all’inizio del segmento', () => {
+    const out = alignTimestampsInMarkdown('Le reti neurali imparano dai dati [01:14 Reti neurali]', transcript)
+    expect(out).toContain('[1:10 Reti neurali]')
+  })
+
+  describe('risposta in italiano su un video in inglese', () => {
+    const english: TimedSegment[] = [
+      { text: 'Today I want to tell you three stories from my life, that is it, no big deal.', time: 0, duration: 10 },
+      { text: 'The first story is about connecting the dots, and what you can learn from it.', time: 30, duration: 10 },
+      { text: 'My second story is about love and loss, and how I got fired from the company.', time: 360, duration: 10 },
+      { text: 'My third story is about death and what it can teach you about your life.', time: 540, duration: 10 },
+    ]
+
+    it('i tempi copiati dal modello restano (prima venivano tutti rimossi)', () => {
+      const text = [
+        '- La seconda storia parla del licenziamento dalla sua azienda [6:00 Licenziato]',
+        '- La terza storia riguarda la morte e il senso della vita [9:00 La morte]',
+      ].join('\n')
+      const out = alignTimestampsInMarkdown(text, english)
+      expect(out).toContain('[6:00 Licenziato]')
+      expect(out).toContain('[9:00 La morte]')
+    })
+
+    it('un tempo oltre la fine del video viene rimosso', () => {
+      const out = alignTimestampsInMarkdown('Nel finale ringrazia il pubblico per la sua attenzione [45:00 Saluti finali].', english)
+      expect(out).not.toContain('45:00')
+      expect(out).not.toContain('Saluti finali')
+    })
+  })
+
   it('testo senza timestamp resta invariato', () => {
     const text = '## Titolo\n\nUn paragrafo normale senza tempi.'
     expect(alignTimestampsInMarkdown(text, transcript)).toBe(text)
@@ -191,9 +234,35 @@ describe('buildTimedTranscript', () => {
     expect(text.length).toBeLessThanOrEqual(200)
   })
 
+  it('video lungo: non taglia la fine, condensa ogni riga e copre tutto il video', () => {
+    // 2 ore di parlato, una frase ogni 5 secondi (~150.000 caratteri).
+    const long = Array.from({ length: 1440 }, (_, i) => ({
+      text: `frase numero ${i} con abbastanza parole per occupare spazio nella trascrizione del video`,
+      time: i * 5,
+      duration: 5,
+    }))
+    const { text, segments, condensed } = buildTimedTranscript(long, { maxChars: 40000 })
+    expect(condensed).toBe(true)
+    expect(text.length).toBeLessThanOrEqual(40000)
+    expect(segments).toHaveLength(long.length)
+    const lines = text.split('\n')
+    expect(lines[0]).toMatch(/^\[0:00] frase numero 0/)
+    // L'ultima riga parte nell'ultima finestra del video, non dopo 20 minuti.
+    const last = lines.at(-1)!.match(/^\[(\d+):(\d{2}):(\d{2})]/)!
+    const lastSeconds = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3])
+    expect(lastSeconds).toBeGreaterThan(long.at(-1)!.time - 120)
+    for (const line of lines) expect(line).toMatch(/^\[\d+:\d{2}(?::\d{2})?] \S/)
+  })
+
+  it('video che sta nel budget: testo completo, non condensato', () => {
+    const { condensed, text } = buildTimedTranscript(transcript)
+    expect(condensed).toBe(false)
+    expect(text).not.toContain('…')
+  })
+
   it('trascrizione vuota o nulla', () => {
-    expect(buildTimedTranscript(null)).toEqual({ text: '', segments: [] })
-    expect(buildTimedTranscript([])).toEqual({ text: '', segments: [] })
+    expect(buildTimedTranscript(null)).toEqual({ text: '', segments: [], condensed: false })
+    expect(buildTimedTranscript([])).toEqual({ text: '', segments: [], condensed: false })
   })
 
   it('ordina i segmenti per tempo', () => {
@@ -215,3 +284,25 @@ describe('buildTimedTranscript', () => {
     expect(seconds).toBeLessThan(180)
   })
 })
+
+describe('transcriptsForMessages', () => {
+  const a: TimedSegment[] = [{ text: 'video A', time: 0 }]
+  const b: TimedSegment[] = [{ text: 'video B', time: 0 }]
+
+  it('ogni risposta usa la trascrizione del proprio video, non quella del primo', () => {
+    const result = transcriptsForMessages([
+      { videoId: 'AAAAAAAAAAA', transcript: a },
+      { videoId: 'AAAAAAAAAAA' },
+      { videoId: 'BBBBBBBBBBB', transcript: b },
+      { videoId: 'BBBBBBBBBBB' },
+      // Si torna a parlare del primo video nella stessa chat.
+      { videoId: 'AAAAAAAAAAA' },
+    ])
+    expect(result).toEqual([a, a, b, b, a])
+  })
+
+  it('senza videoId usa l’ultima trascrizione vista; prima di ogni video nessuna', () => {
+    expect(transcriptsForMessages([{}, { transcript: a }, {}])).toEqual([null, a, a])
+  })
+})
+

@@ -51,6 +51,28 @@ const STOPWORDS = new Set(
   ).split(/\s+/),
 );
 
+// Parole funzionali frequenti, per riconoscere la lingua di un testo.
+const ITALIAN_MARKERS = new Set(
+  "il lo la gli le un una di del della dei delle che non per con sono come anche questo questa nel nella alla perche quindi molto".split(" "),
+);
+const ENGLISH_MARKERS = new Set(
+  "the and of to is that it you for are with this was have not but what they can his her from about there which would".split(" "),
+);
+
+/** `it`, `en` o `null` se il testo non è riconoscibile come uno dei due. */
+export function detectLanguage(text: string): "it" | "en" | null {
+  let it = 0;
+  let en = 0;
+  for (const word of normalize(text).split(" ")) {
+    if (ITALIAN_MARKERS.has(word)) it++;
+    if (ENGLISH_MARKERS.has(word)) en++;
+  }
+  if (it + en < 3) return null;
+  if (it >= en * 2) return "it";
+  if (en >= it * 2) return "en";
+  return null;
+}
+
 /** Minuscole, senza accenti, solo lettere/cifre: "Perché" → "perche". */
 function normalize(text: string): string {
   return text
@@ -267,7 +289,12 @@ const TS_MARKER_GLOBAL = /\[\d{1,3}:[0-5]?\d(?::[0-5]?\d)?[^\]]*\]/g;
  * fermandosi al marker successivo o a fine riga.
  */
 function contextAround(text: string, offset: number, markerLength: number): string {
-  const beforeRaw = text.slice(Math.max(0, offset - 240), offset).replace(TS_MARKER_GLOBAL, " ");
+  // Il contesto si ferma alla riga del marker: in un elenco la voce
+  // precedente parla di un altro momento del video e confonderebbe la ricerca.
+  const lineStart = text.lastIndexOf("\n", offset - 1) + 1;
+  const beforeRaw = text
+    .slice(Math.max(lineStart, offset - 240), offset)
+    .replace(TS_MARKER_GLOBAL, " ");
   const sentences = beforeRaw.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0);
   const before = sentences.slice(-2).join(" ");
 
@@ -287,56 +314,118 @@ function plain(text: string): string {
 }
 
 /**
+ * Caratteri di trascrizione inviati al modello per una domanda normale.
+ * Circa 10.000 token: sta comodamente nel contesto dei modelli in uso e copre
+ * per intero un video di 40 minuti.
+ */
+export const TRANSCRIPT_CHAR_BUDGET = 40000;
+
+/** Budget più ampio per le domande "in che punto…?", che richiedono righe più fitte. */
+export const LOCATE_TRANSCRIPT_CHAR_BUDGET = 60000;
+
+/** Sotto questa lunghezza una riga condensata perde il senso: si allargano i blocchi. */
+const MIN_CONDENSED_LINE_CHARS = 60;
+
+export type TimedTranscript = {
+  text: string;
+  /** Segmenti rappresentati nel testo (tutti, anche quando è condensato). */
+  segments: TimedSegment[];
+  /**
+   * `true` se il video era troppo lungo per il budget e ogni riga è stata
+   * accorciata: il testo copre comunque l'intero video, dall'inizio alla fine.
+   */
+  condensed: boolean;
+};
+
+type Bucket = { start: number; text: string };
+
+function bucketize(ordered: TimedSegment[], windowSeconds: number): Bucket[] {
+  const buckets: Bucket[] = [];
+  let current: TimedSegment[] = [];
+  let start = ordered[0].time;
+  const flush = () => {
+    const text = current.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim();
+    if (text) buckets.push({ start, text });
+  };
+  for (const segment of ordered) {
+    if (current.length > 0 && segment.time - start >= windowSeconds) {
+      flush();
+      current = [];
+    }
+    if (current.length === 0) start = segment.time;
+    current.push(segment);
+  }
+  if (current.length > 0) flush();
+  return buckets;
+}
+
+/** Accorcia `text` a `max` caratteri senza spezzare l'ultima parola. */
+function shorten(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, Math.max(1, max - 1));
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+/**
  * Prepara la trascrizione per il prompt, **mantenendo i tempi**.
  *
- * Prima il modello riceveva solo il testo concatenato: i secondi non esistevano
- * nel contesto, quindi ogni timestamp era inventato. Qui ogni riga è preceduta
- * dal suo `[MM:SS]` reale, così il modello può solo citare tempi che ha visto.
+ * Ogni riga è preceduta dal suo `[MM:SS]` reale, così il modello può solo
+ * citare tempi che ha visto. I segmenti sono raggruppati in blocchi da
+ * `windowSeconds` per non occupare il contesto con un timestamp ogni due parole.
  *
- * I segmenti sono raggruppati in blocchi da `windowSeconds` per non occupare
- * il contesto con un timestamp ogni due parole.
+ * Se il video supera il budget **non si taglia la fine**: prima si
+ * allargano i blocchi, poi ogni riga viene accorciata in proporzione. Il
+ * modello vede così l'intero video, dall'inizio alla fine, invece dei soli
+ * primi minuti (prima un video di 2 ore e mezza arrivava al 13%).
  */
 export function buildTimedTranscript(
   segments: TimedSegment[] | null | undefined,
   options: { windowSeconds?: number; maxChars?: number } = {},
-): { text: string; segments: TimedSegment[] } {
-  const windowSeconds = options.windowSeconds ?? 15;
-  const maxChars = options.maxChars ?? 14000;
+): TimedTranscript {
+  let windowSeconds = options.windowSeconds ?? 15;
+  const maxChars = options.maxChars ?? TRANSCRIPT_CHAR_BUDGET;
 
   const ordered = [...(segments || [])]
-    .filter((s) => s && typeof s.text === "string" && Number.isFinite(s.time))
+    .filter((s) => s && typeof s.text === 'string' && s.text.trim() && Number.isFinite(s.time))
     .sort((a, b) => a.time - b.time);
 
-  if (ordered.length === 0) return { text: '', segments: [] };
+  if (ordered.length === 0) return { text: '', segments: [], condensed: false };
 
-  const lines: string[] = [];
-  const kept: TimedSegment[] = [];
-  let bucket: TimedSegment[] = [];
-  let bucketStart = ordered[0].time;
+  const render = (buckets: Bucket[], perLine?: number) =>
+    buckets
+      .map((b) => `[${formatTimestamp(b.start)}] ${perLine ? shorten(b.text, perLine) : b.text}`)
+      .join('\n');
 
-  const flush = () => {
-    if (bucket.length === 0) return;
-    const text = bucket.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim();
-    if (!text) return;
-    const line = `[${formatTimestamp(bucketStart)}] ${text}`;
-    if (lines.join('\n').length + line.length > maxChars) return;
-    lines.push(line);
-    kept.push(...bucket);
+  let buckets = bucketize(ordered, windowSeconds);
+  const full = render(buckets);
+  if (full.length <= maxChars) return { text: full, segments: ordered, condensed: false };
+
+  // Troppo lungo: si allargano i blocchi finché ogni riga può tenere abbastanza
+  // testo da avere senso, poi si accorcia ogni riga alla stessa lunghezza.
+  const perLineFor = (list: Bucket[]) => {
+    const prefixes = list.reduce((sum, b) => sum + formatTimestamp(b.start).length + 4, 0);
+    return Math.floor((maxChars - prefixes) / Math.max(1, list.length));
   };
-
-  for (const segment of ordered) {
-    if (bucket.length > 0 && segment.time - bucketStart >= windowSeconds) {
-      flush();
-      bucket = [];
-      bucketStart = segment.time;
-    }
-    if (bucket.length === 0) bucketStart = segment.time;
-    bucket.push(segment);
+  while (perLineFor(buckets) < MIN_CONDENSED_LINE_CHARS && windowSeconds < 600) {
+    windowSeconds *= 2;
+    buckets = bucketize(ordered, windowSeconds);
   }
-  flush();
 
-  return { text: lines.join('\n'), segments: kept };
+  let text = render(buckets, Math.max(8, perLineFor(buckets)));
+  // Sicurezza: con budget minuscoli si tolgono righe a intervalli regolari,
+  // mantenendo sempre la prima e l'ultima.
+  while (text.length > maxChars && buckets.length > 2) {
+    buckets = buckets.filter((_, i) => i === 0 || i === buckets.length - 1 || i % 2 === 0);
+    text = render(buckets, Math.max(8, perLineFor(buckets)));
+  }
+
+  return { text: text.slice(0, maxChars), segments: ordered, condensed: true };
 }
+
+/** Nota per il prompt quando la trascrizione è stata condensata. */
+export const CONDENSED_TRANSCRIPT_NOTE =
+  '\nIl video è lungo: ogni riga della trascrizione riporta solo l\u2019inizio di quanto viene detto in quell\u2019intervallo, ma le righe coprono tutto il video dall\u2019inizio alla fine. Considera l\u2019intero video, non solo la prima parte, e se un dettaglio potrebbe trovarsi nelle parti accorciate dillo.';
 
 /**
  * Regole da aggiungere al prompt quando la trascrizione è già stata passata
@@ -388,13 +477,63 @@ export type AlignOptions = {
 };
 
 /**
+ * Copertura minima dei termini della frase nel punto indicato dal modello
+ * perché quel punto venga considerato giusto (stessa scala di `windowScore`).
+ */
+const KEEP_MODEL_TIME_MIN_SCORE = 0.2;
+
+/** Di quanto deve essere migliore un'altra zona del video per spostare il link lì. */
+const RELOCATE_RATIO = 1.5;
+
+/** Fine del video secondo la trascrizione, con un piccolo margine. */
+function transcriptEnd(index: TranscriptIndex): number {
+  const last = index.segments[index.segments.length - 1];
+  return last ? last.time + (last.duration || 0) + 5 : 0;
+}
+
+/** Inizio del segmento in corso al secondo `seconds`: il click parte dall'inizio della frase. */
+function snapToSegmentStart(index: TranscriptIndex, seconds: number): number {
+  const segments = index.segments;
+  let lo = 0;
+  let hi = segments.length - 1;
+  let found = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (segments[mid].time <= seconds + 0.5) {
+      found = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return Math.max(0, Math.floor(segments[found]?.time ?? seconds));
+}
+
+/** Copertura dei termini di `text` nelle finestre che contengono il secondo `seconds`. */
+function scoreAt(index: TranscriptIndex, text: string, seconds: number): number | null {
+  const tokens = tokenize(text);
+  if (tokens.length < 2) return null;
+  let best = 0;
+  for (const w of index.windows) {
+    if (w.start > seconds) break;
+    if (seconds < w.start + WINDOW_SECONDS) best = Math.max(best, windowScore(index, tokens, w.counts));
+  }
+  return best;
+}
+
+/**
  * Riscrive i timestamp di un messaggio AI usando la trascrizione reale.
  *
- * - timestamp con riscontro → tempo ricalcolato (il tempo dell'AI viene
- *   ignorato: è quello inventato);
- * - timestamp senza riscontro → rimosso, insieme all'etichetta, così non
- *   resta un link che porta nel posto sbagliato;
- * - senza trascrizione → tutti i timestamp vengono rimossi: è preferibile
+ * Il modello riceve la trascrizione con i tempi reali e deve copiarli, quindi
+ * il suo minuto è il punto di partenza; qui si verifica:
+ *
+ * - **stessa lingua** di risposta e video: il minuto resta se la frase che lo
+ *   accompagna parla di ciò che il video dice in quel punto; altrimenti si
+ *   cerca il punto giusto per parole, e se non c'è il timestamp si toglie;
+ * - **lingue diverse** (es. risposta in italiano su un video in inglese): le
+ *   parole non sono confrontabili, quindi il minuto resta se cade dentro il
+ *   video, agganciato all'inizio della frase;
+ * - **senza trascrizione** tutti i timestamp vengono rimossi: è preferibile
  *   nessun link a un link bugiardo.
  */
 export function alignTimestampsInMarkdown(
@@ -406,22 +545,64 @@ export function alignTimestampsInMarkdown(
   const hasTranscript = Array.isArray(segments) && segments.length > 0;
   const index = hasTranscript ? getTranscriptIndex(segments!) : null;
 
-  const replaceMarker = (marker: string, label: string, offset: number) => {
+  const answerLanguage = detectLanguage(plain(markdown));
+  const videoLanguage = index
+    ? detectLanguage(index.segments.slice(0, 400).map((s) => s.text).join(" "))
+    : null;
+  // Risposta troppo breve per riconoscerne la lingua: è confrontabile se la
+  // maggior parte delle sue parole compare nella trascrizione.
+  const answerTokens = [...new Set(tokenize(plain(markdown)))];
+  const sharedRatio =
+    index && answerTokens.length > 0
+      ? answerTokens.filter((t) => index.idf.has(t)).length / answerTokens.length
+      : 0;
+  const comparable =
+    answerLanguage !== null && videoLanguage !== null
+      ? answerLanguage === videoLanguage
+      : sharedRatio >= 0.5;
+  const end = index ? transcriptEnd(index) : 0;
+
+  const replaceMarker = (marker: string, timeStr: string, label: string, offset: number) => {
     if (!index) return "";
-    const query = plain(`${label} ${contextAround(markdown, offset, marker.length)}`);
-    const hit = alignToTranscript(index, query, { minScore: options.minScore });
-    if (!hit) return "";
     const cleanLabel = label.trim();
-    return `[${formatTimestamp(hit.seconds)}${cleanLabel ? ` ${cleanLabel}` : ""}]`;
+    const render = (seconds: number) => `[${formatTimestamp(seconds)}${cleanLabel ? ` ${cleanLabel}` : ""}]`;
+    const modelSeconds = parseTimeToSeconds(timeStr);
+    const inVideo = modelSeconds !== null && modelSeconds <= end;
+    const query = plain(`${label} ${contextAround(markdown, offset, marker.length)}`);
+
+    if (!comparable) {
+      // Lingue diverse o non riconoscibili: il confronto per parole non è
+      // possibile, si tiene il tempo copiato dal modello se è plausibile.
+      if (inVideo) return render(snapToSegmentStart(index, modelSeconds!));
+      const hit = alignToTranscript(index, query, { minScore: options.minScore });
+      return hit ? render(hit.seconds) : "";
+    }
+
+    const hit = alignToTranscript(index, query, { minScore: options.minScore });
+    if (inVideo) {
+      const score = scoreAt(index, query, modelSeconds!);
+      if (score === null) return render(snapToSegmentStart(index, modelSeconds!));
+      // Un'altra zona del video corrisponde molto meglio: il modello ha
+      // sbagliato riga, si sposta il link dove se ne parla davvero.
+      const clearlyElsewhere =
+        hit !== null &&
+        hit.score > score * RELOCATE_RATIO &&
+        Math.abs(hit.seconds - modelSeconds!) > DISTINCT_REGION_SECONDS / 2;
+      if (!clearlyElsewhere && score >= KEEP_MODEL_TIME_MIN_SCORE) {
+        return render(snapToSegmentStart(index, modelSeconds!));
+      }
+    }
+    return hit ? render(hit.seconds) : "";
   };
 
   let out = markdown.replace(BRACKET_TS, (full, timeStr, label, offset) =>
-    replaceMarker(full, label || "", offset),
+    replaceMarker(full, timeStr, label || "", offset),
   );
 
   out = out.replace(BARE_TS, (full, beforeChar, timeStr, offset) => {
-    const rewritten = replaceMarker(timeStr, "", offset);
-    return `${beforeChar}${rewritten}`;
+    const rewritten = replaceMarker(timeStr, timeStr, "", offset);
+    // Un timestamp nudo resta nudo: senza etichetta niente parentesi.
+    return `${beforeChar}${rewritten.replace(/^\[([^\]\s]+)\]$/, "$1")}`;
   });
 
   // Spaziature residui lasciati dalla rimozione dei marker.
@@ -430,4 +611,29 @@ export function alignTimestampsInMarkdown(
     .replace(/\s+([,.;:!?])/g, "$1")
     .replace(/\(\s*\)/g, "")
     .trim();
+}
+
+type MessageWithVideo = { videoId?: unknown; transcript?: unknown };
+
+/**
+ * Trascrizione con cui verificare i timestamp di ogni messaggio di una chat.
+ *
+ * Una chat può contenere più video: ogni risposta va verificata sulla
+ * trascrizione del *suo* video (`videoId` del messaggio), non su quella del
+ * primo video della conversazione. Senza `videoId` si usa l'ultima
+ * trascrizione comparsa prima del messaggio.
+ */
+export function transcriptsForMessages(messages: MessageWithVideo[]): (TimedSegment[] | null)[] {
+  const byVideo = new Map<string, TimedSegment[]>();
+  let latest: TimedSegment[] | null = null;
+  return messages.map((m) => {
+    if (Array.isArray(m.transcript) && m.transcript.length > 0) {
+      latest = m.transcript as TimedSegment[];
+      if (typeof m.videoId === "string" && m.videoId) byVideo.set(m.videoId, latest);
+    }
+    if (typeof m.videoId === "string" && m.videoId && byVideo.has(m.videoId)) {
+      return byVideo.get(m.videoId)!;
+    }
+    return latest;
+  });
 }

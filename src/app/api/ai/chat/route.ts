@@ -12,7 +12,15 @@ import { createSseStream } from '@/lib/sse';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
 import { getVideoContext, getYouTubeVideoId } from '@/lib/youtube';
-import { buildTimedTranscript, TS_PROMPT_RULES, LOCATE_PROMPT_RULES, isLocateQuestion } from '@/lib/timestamps';
+import { sanitizeChatHistory, type HistoryTurn } from '@/lib/chat-history';
+import {
+  buildTimedTranscript,
+  TS_PROMPT_RULES,
+  LOCATE_PROMPT_RULES,
+  CONDENSED_TRANSCRIPT_NOTE,
+  LOCATE_TRANSCRIPT_CHAR_BUDGET,
+  isLocateQuestion,
+} from '@/lib/timestamps';
 
 /**
  * Endpoint API per la chat AI.
@@ -46,11 +54,15 @@ export async function POST(request: Request) {
     let providedVideoId: string | undefined;
     let documentContext = '';
     let imageDataUrl: string | null = null;
+    // Messaggi precedenti della conversazione: senza, le domande di seguito
+    // ("spiegami meglio il secondo punto") non avevano contesto.
+    let history: HistoryTurn[] = [];
 
     // Parsing del corpo della richiesta (supporta JSON e multipart/form-data per le immagini)
     if (request.headers.get('content-type')?.includes('multipart/form-data')) {
       const formData = await request.formData();
       message = String(formData.get('message') || '');
+      history = sanitizeChatHistory(formData.get('history'));
       providedVideoId = String(formData.get('videoId') || '') || undefined;
       documentContext = String(formData.get('documentContext') || '');
       const image = formData.get('image');
@@ -77,6 +89,7 @@ export async function POST(request: Request) {
       message = String(body.message || '');
       providedVideoId = body.videoId;
       documentContext = body.documentContext || '';
+      history = sanitizeChatHistory(body.history);
     }
 
     if (!message.trim() && !imageDataUrl) {
@@ -89,7 +102,8 @@ export async function POST(request: Request) {
     let systemPrompt = "Sei Resumari, un assistente AI esperto in riassunti video e analisi documenti. Rispondi in italiano.";
     systemPrompt +=
       "\nFormattazione obbligatoria (markdown): struttura ogni risposta con titoli di varie grandezze (## per le sezioni, ### per i sottotitoli), paragrafi brevi separati da righe vuote, elenchi puntati per i punti chiave e grassetto/italic per evidenziare i concetti importanti. Mai un muro di testo lineare." +
-      "\nQuando citi momenti specifici di un video, usa il formato [MM:SS Titolo breve della sezione] (es. [01:23 Introduzione]).";    let contextData = "";
+      "\nQuando citi momenti specifici di un video, usa il formato [MM:SS Titolo breve della sezione] (es. [01:23 Introduzione]).";
+    let contextData = "";
 
     // Aggiunta del contesto da documenti
     if (documentContext) {
@@ -111,12 +125,13 @@ export async function POST(request: Request) {
       const locateMode = isLocateQuestion(message);
       const timed = buildTimedTranscript(
         transcriptData?.transcript,
-        locateMode ? { windowSeconds: 10, maxChars: 30000 } : undefined,
+        locateMode ? { windowSeconds: 10, maxChars: LOCATE_TRANSCRIPT_CHAR_BUDGET } : undefined,
       );
 
       if (timed.text) {
         contextData += `VIDEO: ${details?.title || videoId}\nTRASCRIZIONE (ogni riga è preceduta dal suo tempo reale):\n${timed.text}`;
         systemPrompt += "\nAnalizza la trascrizione del video fornita per rispondere o riassumere." + TS_PROMPT_RULES;
+        if (timed.condensed) systemPrompt += CONDENSED_TRANSCRIPT_NOTE;
         if (locateMode) systemPrompt += LOCATE_PROMPT_RULES;
       } else if (details) {
         contextData += `TITOLO: ${details.title}\nDESCRIZIONE: ${details.description}`;
@@ -128,6 +143,7 @@ export async function POST(request: Request) {
     const userText = contextData ? `${contextData}\n\nDOMANDA: ${message}` : (message || 'Descrivi e analizza questa immagine.');
     const messages = [
       { role: 'system' as const, content: systemPrompt + (imageDataUrl ? '\nAnalizza anche l’immagine allegata in dettaglio.' : '') },
+      ...history.map((turn) => ({ role: turn.role, content: turn.content })),
       {
         role: 'user' as const,
         content: imageDataUrl

@@ -21,151 +21,222 @@ export const getYouTubeChannelId = extractYouTubeChannelRef;
 export const getYouTubePlaylistId = extractYouTubePlaylistId;
 
 /**
- * YouTube transcript fetching with layered fallbacks.
+ * Recupero delle trascrizioni YouTube.
  *
- * Layer 1 — direct `youtube.com/api/timedtext` (works when captions are
- *   publicly reachable without a signature).
- * Layer 2 — the `youtube-transcript` package, which handles the modern
- *   InnerTube/PO-token dance internally (it → en → any available language).
- * Layer 3 — kome.ai public endpoint (returns plain text, no timestamps:
- *   segment times are estimated from the word count).
+ * Livello 1 — API InnerTube (client ANDROID): restituisce l'elenco delle
+ *   tracce di sottotitoli del video; si sceglie quella nella lingua parlata
+ *   (vedi `pickCaptionTrack`) e se ne scarica l'XML con i tempi reali.
+ * Livello 2 — il pacchetto `youtube-transcript` (scraping della pagina),
+ *   come ripiego. I suoi tempi arrivano in millisecondi (formato srv3) o in
+ *   secondi (formato classico): `normalizePackageSegments` li porta sempre a
+ *   secondi.
  *
- * Every layer must fail before the function reports "no transcript", so a
- * video with captions almost always comes back with a real transcript.
+ * Non esistono più ripieghi senza tempi reali: una trascrizione con tempi
+ * stimati produrrebbe timestamp che sembrano veri ma portano nel punto
+ * sbagliato del video. Meglio dire che la trascrizione non è disponibile.
  */
 
 export interface TranscriptSegment {
   text: string;
+  /** Secondi dall'inizio del video. */
   time: number;
+  /** Secondi. */
   duration: number;
 }
 
 export interface TranscriptResult {
   transcript: TranscriptSegment[];
+  /** Codice lingua della traccia usata (es. `it`, `en`). */
   language: string;
 }
 
-const BROWSER_HEADERS = {
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-  Accept: "application/json, text/plain, */*",
-  "Accept-Language": "it-IT,it;q=0.9,en-US;q=0.8,en;q=0.7",
-  Referer: "https://www.youtube.com/",
-  Origin: "https://www.youtube.com",
-};
+/** Traccia di sottotitoli come la descrive il player di YouTube. */
+export interface CaptionTrack {
+  baseUrl: string;
+  languageCode: string;
+  /** `asr` per i sottotitoli generati automaticamente dal parlato. */
+  kind?: string;
+  vssId?: string;
+}
 
-/** Parse the json3 payload returned by youtube.com/api/timedtext. */
-export function parseTimedTextJson(
-  data: { events?: Array<{ tStartMs?: number; dDurationMs?: number; segs?: Array<{ utf8?: string }> }> },
-): TranscriptSegment[] {
-  if (!data?.events) return [];
-  return data.events
-    .filter((e) => e.segs)
-    .map((e) => ({
-      // trim each seg: YouTube segs sometimes carry leading spaces, and
-      // joining them without trimming would produce double spaces.
-      text: e.segs!.map((s) => (s.utf8 || "").trim()).join(" "),
-      time: (e.tStartMs || 0) / 1000,
-      duration: (e.dDurationMs || 0) / 1000,
-    }))
-    .filter((s) => s.text.trim().length > 0);
+/** Lingue preferite quando il video non dice quale lingua si parla. */
+const PREFERRED_LANGUAGES = ["it", "en"];
+
+/** `en-US` → `en`. */
+function baseLanguage(code: string | undefined): string {
+  return (code || "").split(/[-_]/)[0].toLowerCase();
+}
+
+function isYouTubeUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === "youtube.com" || host.endsWith(".youtube.com");
+  } catch {
+    return false;
+  }
 }
 
 /**
- * kome.ai returns a plain text transcript without timestamps: split it into
- * lines and estimate each segment's start from an average speaking rate.
+ * Sceglie la traccia nella lingua in cui si parla nel video.
+ *
+ * La traccia automatica (`kind: asr`) è generata dal parlato, quindi la sua
+ * lingua è quella originale: si preferisce una traccia manuale nella stessa
+ * lingua (più accurata), altrimenti la automatica. Le altre tracce manuali
+ * sono spesso traduzioni: si usano solo se il video non ha una traccia
+ * automatica, preferendo italiano e inglese.
  */
-export function parseKomeTranscript(text: string): TranscriptSegment[] {
-  const lines = text
-    .split(/\n+/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const WORDS_PER_SECOND = 150 / 60;
-  let cursor = 0;
-  return lines.map((line) => {
-    const words = line.split(/\s+/).filter(Boolean).length;
-    const duration = Math.max(1, words / WORDS_PER_SECOND);
-    const segment = { text: line, time: cursor, duration };
-    cursor += duration;
-    return segment;
-  });
+export function pickCaptionTrack(
+  tracks: CaptionTrack[] | null | undefined,
+  preferred: string[] = PREFERRED_LANGUAGES,
+): CaptionTrack | null {
+  const valid = (tracks || []).filter((t) => t && t.baseUrl && isYouTubeUrl(t.baseUrl));
+  if (valid.length === 0) return null;
+
+  const asr = valid.find((t) => t.kind === "asr");
+  if (asr) {
+    const spoken = baseLanguage(asr.languageCode);
+    const manual = valid.find((t) => t.kind !== "asr" && baseLanguage(t.languageCode) === spoken);
+    return manual || asr;
+  }
+
+  for (const lang of preferred) {
+    const match = valid.find((t) => baseLanguage(t.languageCode) === lang);
+    if (match) return match;
+  }
+  return valid[0];
 }
 
-async function getTranscriptTimedText(
+function decodeEntities(text: string): string {
+  const once = (t: string) =>
+    t
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'")
+      .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+      .replace(/&amp;/g, "&");
+  // YouTube a volte codifica due volte (`&amp;#39;`): una seconda passata
+  // sistema il caso senza toccare il testo già pulito.
+  return once(once(text));
+}
+
+function cleanCaptionText(raw: string): string {
+  return decodeEntities(raw.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+}
+
+/**
+ * XML dei sottotitoli → segmenti in secondi.
+ *
+ * - srv3: `<p t="ms" d="ms">…</p>` (tempi in millisecondi)
+ * - classico: `<text start="s" dur="s">…</text>` (tempi in secondi)
+ */
+export function parseCaptionXml(xml: string): TranscriptSegment[] {
+  const out: TranscriptSegment[] = [];
+
+  const srv3 = /<p\s+t="(\d+)"(?:\s+d="(\d+)")?[^>]*>([\s\S]*?)<\/p>/g;
+  for (const m of xml.matchAll(srv3)) {
+    const text = cleanCaptionText(m[3]);
+    if (text) out.push({ text, time: Number(m[1]) / 1000, duration: Number(m[2] || 0) / 1000 });
+  }
+  if (out.length > 0) return out;
+
+  const classic = /<text\s+start="([\d.]+)"(?:\s+dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+  for (const m of xml.matchAll(classic)) {
+    const text = cleanCaptionText(m[3]);
+    if (text) out.push({ text, time: parseFloat(m[1]), duration: parseFloat(m[2] || "0") });
+  }
+  return out;
+}
+
+const INNERTUBE_PLAYER_URL = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
+const INNERTUBE_CLIENT_VERSION = "20.10.38";
+
+/** Elenco delle tracce di sottotitoli di un video (InnerTube, client ANDROID). */
+async function fetchCaptionTracks(videoId: string, signal: AbortSignal): Promise<CaptionTrack[] | null> {
+  try {
+    const res = await fetch(INNERTUBE_PLAYER_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "User-Agent": `com.google.android.youtube/${INNERTUBE_CLIENT_VERSION} (Linux; U; Android 14)`,
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: "ANDROID", clientVersion: INNERTUBE_CLIENT_VERSION } },
+        videoId,
+      }),
+      signal,
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+    return Array.isArray(tracks) && tracks.length > 0 ? tracks : null;
+  } catch {
+    return null;
+  }
+}
+
+async function getTranscriptViaInnerTube(
   videoId: string,
   signal: AbortSignal,
 ): Promise<TranscriptResult | null> {
-  for (const lang of ["it", "en"]) {
-    try {
-      const url = `https://youtube.com/api/timedtext?v=${videoId}&lang=${lang}&fmt=json3`;
-      const response = await fetch(url, { headers: BROWSER_HEADERS, signal });
-      if (!response.ok) continue;
-      const data = await response.json();
-      const transcript = parseTimedTextJson(data);
-      if (transcript.length > 0) {
-        return { transcript, language: lang };
-      }
-    } catch {
-      // aborted by the caller, or the layer failed: try the next one
-      if (signal.aborted) return null;
-    }
+  const track = pickCaptionTrack(await fetchCaptionTracks(videoId, signal));
+  if (!track) return null;
+  try {
+    const res = await fetch(track.baseUrl, { signal });
+    if (!res.ok) return null;
+    const transcript = parseCaptionXml(await res.text());
+    if (transcript.length === 0) return null;
+    return { transcript, language: baseLanguage(track.languageCode) || "und" };
+  } catch {
+    return null;
   }
-  return null;
+}
+
+type PackageSegment = { text?: string; offset?: number; duration?: number; lang?: string };
+
+/**
+ * Il pacchetto restituisce `offset`/`duration` in millisecondi per il formato
+ * srv3 (interi) e in secondi per quello classico (decimali): senza questa
+ * distinzione un video di 10 minuti finirebbe tutto nel primo secondo.
+ */
+export function normalizePackageSegments(list: PackageSegment[]): TranscriptSegment[] {
+  const inSeconds = list.some(
+    (s) => !Number.isInteger(s.offset ?? 0) || !Number.isInteger(s.duration ?? 0),
+  );
+  const factor = inSeconds ? 1 : 1 / 1000;
+  return list
+    .map((s) => ({
+      text: decodeEntities(s.text || "").replace(/\s+/g, " ").trim(),
+      time: (s.offset || 0) * factor,
+      duration: (s.duration || 0) * factor,
+    }))
+    .filter((s) => s.text.length > 0);
 }
 
 async function getTranscriptViaPackage(
   videoId: string,
   signal: AbortSignal,
 ): Promise<TranscriptResult | null> {
-  // The package accepts a custom fetch function: forward the shared abort
-  // signal so a hung YouTube request cannot blow the whole request budget.
-  const fetchFn: typeof globalThis.fetch = (input, init) =>
-    fetch(input, { ...init, signal });
+  // Il pacchetto accetta un fetch personalizzato: si inoltra il segnale di
+  // abort, così una richiesta bloccata non consuma tutto il tempo disponibile.
+  const fetchFn: typeof globalThis.fetch = (input, init) => fetch(input, { ...init, signal });
 
-  // it → en → whatever language is available. The package throws when the
-  // requested language is missing, so each attempt must be isolated.
-  for (const lang of ["it", "en", undefined]) {
+  for (const lang of [...PREFERRED_LANGUAGES, undefined]) {
     try {
       const list = await YoutubeTranscript.fetchTranscript(videoId, {
         ...(lang ? { lang } : {}),
         fetch: fetchFn,
       });
-      if (list && list.length > 0) {
-        return {
-          transcript: list.map((s) => ({
-            text: s.text || "",
-            time: (s.offset || 0) / 1000,
-            duration: (s.duration || 0) / 1000,
-          })),
-          language: list[0].lang || "en",
-        };
+      const transcript = normalizePackageSegments(list || []);
+      if (transcript.length > 0) {
+        return { transcript, language: baseLanguage(list[0]?.lang) || "und" };
       }
     } catch {
       if (signal.aborted) return null;
     }
   }
   return null;
-}
-
-async function getTranscriptFromKome(
-  videoId: string,
-  signal: AbortSignal,
-): Promise<TranscriptResult | null> {
-  try {
-    const response = await fetch("https://kome.ai/api/transcript", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ video_id: videoId, format: true }),
-      signal,
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    const text = data?.transcript;
-    if (typeof text !== "string" || !text.trim()) return null;
-    return { transcript: parseKomeTranscript(text), language: "en" };
-  } catch {
-    return null;
-  }
 }
 
 export interface VideoDetails {
@@ -328,13 +399,9 @@ export async function fetchPlaylistVideos(
 }
 
 /**
- * Fetch a video transcript through every available layer.
- *
- * Order matters: the direct timedtext layer is kept first because it is cheap
- * and works from some networks/regions; the package layer handles the modern
- * PO-token dance; kome.ai is the last-resort plain-text source. The whole
- * chain shares a timeout so a hanging YouTube request cannot exceed the
- * serverless budget (default 25s).
+ * Trascrizione di un video: InnerTube, poi il pacchetto come ripiego.
+ * Tutta la catena condivide un timeout, così una richiesta a YouTube bloccata
+ * non supera il tempo massimo della funzione serverless (25s di default).
  */
 export async function fetchTranscriptForVideo(
   videoId: string,
@@ -344,9 +411,8 @@ export async function fetchTranscriptForVideo(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return (
-      (await getTranscriptTimedText(videoId, controller.signal)) ||
-      (await getTranscriptViaPackage(videoId, controller.signal)) ||
-      (await getTranscriptFromKome(videoId, controller.signal))
+      (await getTranscriptViaInnerTube(videoId, controller.signal)) ||
+      (await getTranscriptViaPackage(videoId, controller.signal))
     );
   } finally {
     clearTimeout(timer);
@@ -390,6 +456,11 @@ export async function getVideoContext(videoId: string): Promise<VideoContext> {
     getVideoDetails(videoId),
   ]);
   const value: VideoContext = { transcript, details };
+
+  // Si memorizza solo un risultato con trascrizione: un fallimento può essere
+  // momentaneo (YouTube lento, limite di richieste) e non deve bloccare il
+  // video per tutta la durata della cache.
+  if (!transcript) return value;
 
   videoContextCache.set(videoId, { expires: Date.now() + VIDEO_CONTEXT_TTL_MS, value });
   while (videoContextCache.size > VIDEO_CONTEXT_MAX) {

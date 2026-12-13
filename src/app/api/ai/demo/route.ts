@@ -4,7 +4,7 @@ import { createSseStream } from '@/lib/sse';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { extractYouTubeVideoId } from '@/lib/youtube-ids';
 import { getVideoContext } from '@/lib/youtube';
-import { buildTimedTranscript, TS_PROMPT_RULES, type TimedSegment } from '@/lib/timestamps';
+import { buildTimedTranscript, TS_PROMPT_RULES, CONDENSED_TRANSCRIPT_NOTE, type TimedSegment } from '@/lib/timestamps';
 
 /**
  * Endpoint di test/demo per l'interazione con l'AI.
@@ -73,6 +73,7 @@ export async function POST(request: Request) {
         videoTitle = details?.title || videoId;
         contextData += `VIDEO: ${details?.title || videoId} (canale: ${details?.channelTitle || 'sconosciuto'})\nTRASCRIZIONE (ogni riga è preceduta dal suo tempo reale):\n${timed.text}`;
         systemPrompt += '\nAnalizza la trascrizione del video fornita per rispondere o riassumere.';
+        if (timed.condensed) systemPrompt += CONDENSED_TRANSCRIPT_NOTE;
       } else if (details) {
         videoTitle = details.title;
         contextData += `TITOLO: ${details.title}\nDESCRIZIONE: ${(details.description || '').substring(0, 3000)}`;

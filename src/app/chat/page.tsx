@@ -10,7 +10,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { clearSession, useSessionRestored } from "@/lib/session";
-import { alignTimestampsInMarkdown, type TimedSegment } from "@/lib/timestamps";
+import { alignTimestampsInMarkdown, transcriptsForMessages, type TimedSegment } from "@/lib/timestamps";
+import { toChatHistory } from "@/lib/chat-history";
 import { readSseStream } from "@/lib/sse";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ChatSidebar from "@/components/chat/ChatSidebar";
@@ -234,16 +235,11 @@ function ChatContent() {
   const [messages, setMessages] = useState<any[]>([]);
 
   /**
-   * Trascrizione con tempi del video attualmente aperto (stessa fonte usata da
-   * MediaPanel per la lista a lato). È il riferimento con cui vengono
-   * riallineati i timestamp citati dall'AI: il modello li inventa, qui vengono
-   * ricalcolati sul testo realmente detto nel video.
+   * Trascrizione con tempi da usare per ogni messaggio (stesso indice di
+   * `messages`): ogni risposta viene riallineata sulla trascrizione del suo
+   * video, anche quando la chat ne contiene più di uno.
    */
-  const videoTranscript = useMemo<TimedSegment[] | null>(() => {
-    const found = messages.find((m: { transcript?: unknown }) => Array.isArray(m.transcript));
-    const transcript = found?.transcript as TimedSegment[] | undefined;
-    return transcript && transcript.length > 0 ? transcript : null;
-  }, [messages]);
+  const messageTranscripts = useMemo(() => transcriptsForMessages(messages), [messages]);
   const [input, setInput] = useState("");
   const [attachedImage, setAttachedImage] = useState<File | null>(null);
   const [attachedImagePreview, setAttachedImagePreview] = useState<string | null>(null);
@@ -955,7 +951,7 @@ function ChatContent() {
     setIsProcessingQueue(true);
     setIsTyping(true);
     setAiStatus("processing");
-    const { userMsgText, currentChatId, videoId, transcript, chatTitle, signal, image } = item;
+    const { userMsgText, currentChatId, videoId, transcript, chatTitle, signal, image, history } = item;
 
     try {
       const token = localStorage.getItem("token");
@@ -971,6 +967,7 @@ function ChatContent() {
         requestBody.append("documentContext", currentFileContext);
         requestBody.append("transcript", transcript || "");
         requestBody.append("image", image);
+        requestBody.append("history", JSON.stringify(history || []));
       }
 
       const response = await fetch(`${API_BASE}/chat`, {
@@ -988,6 +985,7 @@ function ChatContent() {
           videoId: videoId || currentVideoId,
           documentContext: currentFileContext,
           transcript,
+          history: history || [],
         }),
         signal,
       });
@@ -1344,6 +1342,7 @@ function ChatContent() {
         videoId: videoId || currentVideoId,
         transcript: videoInfo?.transcript || messages.find((m: any) => m.videoId === (videoId || currentVideoId))?.transcript,
         chatTitle: activeChat.title,
+        history: toChatHistory(messages),
         signal: controller.signal,
       },
     ]);
@@ -1476,6 +1475,7 @@ function ChatContent() {
           videoInfo?.transcript ||
           messages.find((m: any) => m.videoId === (videoId || currentVideoId))?.transcript,
         chatTitle: activeChat.title,
+        history: toChatHistory(messages),
         image: imageForMessage,
         signal: controller.signal,
       },
@@ -2198,7 +2198,7 @@ function ChatContent() {
                                         components={markdownComponents}
                                       >
                                         {msg.sender === "system"
-                                          ? linkifyTimestampsForMarkdown(msg.text, videoTranscript)
+                                          ? linkifyTimestampsForMarkdown(msg.text, messageTranscripts[idx])
                                           : msg.text}
                                       </ReactMarkdown>
                                     </div>
