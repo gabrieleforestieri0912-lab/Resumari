@@ -12,7 +12,7 @@ import { createSseStream } from '@/lib/sse';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
 import { getVideoContext, getYouTubeVideoId } from '@/lib/youtube';
-import { buildTimedTranscript, TS_PROMPT_RULES } from '@/lib/timestamps';
+import { buildTimedTranscript, TS_PROMPT_RULES, LOCATE_PROMPT_RULES, isLocateQuestion } from '@/lib/timestamps';
 
 /**
  * Endpoint API per la chat AI.
@@ -104,11 +104,20 @@ export async function POST(request: Request) {
       const { transcript: transcriptData, details } = await getVideoContext(videoId);
       // I tempi viaggiano con il testo: senza secondi nel contesto il modello
       // se li inventa, e il link porta nel punto sbagliato del video.
-      const timed = buildTimedTranscript(transcriptData?.transcript);
+      // Chi chiede "dove/quando ne parla?" ha bisogno di granularità fine e
+      // della trascrizione intera: blocchi da 10s e budget maggiore, così il
+      // punto indicato è quello reale e non un arrotondamento — e i video
+      // lunghi non vengono troncati proprio nella seconda metà.
+      const locateMode = isLocateQuestion(message);
+      const timed = buildTimedTranscript(
+        transcriptData?.transcript,
+        locateMode ? { windowSeconds: 10, maxChars: 30000 } : undefined,
+      );
 
       if (timed.text) {
         contextData += `VIDEO: ${details?.title || videoId}\nTRASCRIZIONE (ogni riga è preceduta dal suo tempo reale):\n${timed.text}`;
         systemPrompt += "\nAnalizza la trascrizione del video fornita per rispondere o riassumere." + TS_PROMPT_RULES;
+        if (locateMode) systemPrompt += LOCATE_PROMPT_RULES;
       } else if (details) {
         contextData += `TITOLO: ${details.title}\nDESCRIZIONE: ${details.description}`;
         systemPrompt += "\nTrascrizione non disponibile, usa titolo e descrizione del video.";

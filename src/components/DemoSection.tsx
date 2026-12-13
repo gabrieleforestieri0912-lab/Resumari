@@ -196,16 +196,15 @@ function cleanResponse(text: string): string {
 }
 
 /**
- * Indicatore "registrazione" mostrato sul pulsante di invio mentre l'AI
- * genera: pallino rosso con onde che si espandono, il segnaleuniversale
- * di attività in corso.
+ * Indicatore di generazione mostrato sul pulsante di invio mentre l'AI
+ * genera (stile ChatGPT/Claude): quadrato bianco di stop su fondo scuro,
+ * con anello pulsante. Comunica subito che il pulsante annulla.
  */
-function RecordingIndicator() {
+function GeneratingIndicator() {
   return (
-    <span className="relative flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70" />
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/40 [animation-delay:0.3s]" />
-      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+    <span className="relative flex h-4 w-4 items-center justify-center" aria-hidden="true">
+      <span className="absolute inline-flex h-full w-full animate-ping rounded-md bg-white/30" />
+      <span className="relative inline-flex h-3 w-3 rounded-[3px] bg-white" />
     </span>
   );
 }
@@ -219,7 +218,10 @@ function YoutubeEmbed({ videoId, startTime }: { videoId: string; startTime?: num
     <div className="relative bg-black rounded-2xl overflow-hidden shadow-xl">
       <div className="relative aspect-video">
         <iframe
+          key={`${videoId}-${startTime ?? 0}`}
           src={src}
+          title="Video YouTube in riproduzione nella demo"
+          loading="lazy"
           className="absolute inset-0 w-full h-full"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
@@ -251,6 +253,10 @@ export default function DemoSection() {
   const [messages, setMessages] = useState<Message[]>(DEMO_EXAMPLE_MESSAGES);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  // Fase di attesa prima del primo token: mostra i puntini di attesa. Resta
+  // separata da `loading` (che dura per tutta la generazione e guida il
+  // pulsante stop) così non c'è mai un buco fra attesa e streaming.
+  const [thinking, setThinking] = useState(false);
   const [showLimitPopup, setShowLimitPopup] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [channelData, setChannelData] = useState<Record<string, ChannelData>>({});
@@ -317,9 +323,9 @@ export default function DemoSection() {
     if (!container) return;
     container.scrollTo({
       top: container.scrollHeight,
-      behavior: loading ? "auto" : "smooth",
+      behavior: loading || thinking ? "auto" : "smooth",
     });
-  }, [messages, loading]);
+  }, [messages, loading, thinking]);
 
   const fetchChannels = useCallback((token: string | null) => {
     setIsLoggedIn(!!token);
@@ -365,7 +371,11 @@ export default function DemoSection() {
 
   const processQueueItem = useCallback(async (item: { text: string; context: string; videoId?: string | null }) => {
     setIsProcessingQueue(true);
+    // `loading` resta attivo per tutta la generazione (pulsante stop), `thinking`
+    // solo fino al primo token (puntini di attesa): così il passaggio
+    // attesa → streaming è continuo, senza spegnimenti intermedi.
     setLoading(true);
+    setThinking(true);
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -425,9 +435,13 @@ export default function DemoSection() {
               setCurrentVideo(meta.videoId);
               setVideoStartTime(null);
             }
-            setLoading(false);
+            // Niente setLoading(false) qui: i metadati arrivano subito ma i
+            // token partono dopo. Spegnere l'indicatore ora creerebbe lo stop
+            // visibile fra caricamento e generazione.
           } else if (event === "delta") {
             raw += String(payload.text || "");
+            // Primo token: l'attesa finisce e inizia lo streaming, senza buchi.
+            setThinking(false);
             const tick = Date.now();
             if (tick - lastPaint >= 50) {
               lastPaint = tick;
@@ -462,6 +476,7 @@ export default function DemoSection() {
       // La coda avanza sempre: lo stream può finire con successo, con errore
       // o essere stato interrotto dall'utente.
       setLoading(false);
+      setThinking(false);
       setIsProcessingQueue(false);
       abortControllerRef.current = null;
       setMessageQueue((prev) => prev.slice(1));
@@ -526,8 +541,8 @@ export default function DemoSection() {
       // Nella modalità canale non c'è un video analizzato: senza una
       // trascrizione con i tempi reali, i timestamp sarebbero inventati e
       // porterebbero al secondo sbagliato, quindi non se ne chiedono.
-      ? `Stai chattando con il canale YouTube "${ch.channelTitle}". Descrizione: "${(ch.channelDescription || "").slice(0, 1000)}". Rispondi SEMPRE in italiano come se fossi il canale stesso. Parla del tuo stile, dei tuoi video più popolari, degli argomenti che tratti. Includi link ai video YouTube (formato: https://youtube.com/watch?v=VIDEOID) quando parli di un video specifico. Non scrivere timestamp: per questa modalità non sono verificabili.`
-      : "Fornisci una risposta chiara e concisa in italiano.";
+      ? `Stai chattando con il canale YouTube "${ch.channelTitle}". Descrizione: "${(ch.channelDescription || "").slice(0, 1000)}". Rispondi SEMPRE in italiano come se fossi il canale stesso, con risposte corpose e strutturate: apri con una panoramica, poi 2-4 sezioni con ## e ###, elenchi puntati per i punti chiave, grassetto per i concetti importanti. Parla del tuo stile, dei tuoi video più popolari, degli argomenti che tratti. Includi link ai video YouTube (formato: https://youtube.com/watch?v=VIDEOID) quando parli di un video specifico. Non scrivere timestamp: per questa modalità non sono verificabili.`
+      : "Rispondi in italiano con una risposta corposa e strutturata, mai di una sola riga.";
 
     stickToBottomRef.current = true;
     addMessage(text, "user", pastedVideoId ? { videoId: pastedVideoId } : {});
@@ -542,6 +557,7 @@ export default function DemoSection() {
     setMessageQueue([]);
     setIsProcessingQueue(false);
     setLoading(false);
+    setThinking(false);
     setMessages((prev) =>
       prev.map((m, i) =>
         i === prev.length - 1 && m.sender === "user" ? { ...m, cancelled: true } : m,
@@ -641,8 +657,41 @@ export default function DemoSection() {
           </p>
         </div>
 
-        <div className="flex gap-4 min-[1920px]:gap-6 min-[2560px]:gap-8 items-start">
-          <div className="flex-1 min-w-0 relative">
+        <div className="flex flex-col 2xl:flex-row gap-4 min-[1920px]:gap-6 min-[2560px]:gap-8 items-stretch 2xl:items-start">
+          {/* Player video: sopra la chat su telefono/tablet, colonna laterale
+              su schermi molto larghi. Unico mount così non ci sono due iframe
+              in riproduzione contemporanea. */}
+          <div className="w-full 2xl:w-[360px] min-[1920px]:w-[420px] min-[2560px]:w-[480px] shrink-0 2xl:order-2 2xl:self-start">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl 2xl:rounded-3xl border border-gray-200 dark:border-zinc-800 shadow-xl shadow-purple-500/5 overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
+                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100 uppercase tracking-wider">
+                  Video in riproduzione
+                </span>
+              </div>
+              <div className="p-3">
+                {currentVideo ? (
+                  <YoutubeEmbed
+                    videoId={currentVideo}
+                    startTime={videoStartTime}
+                    onClose={() => { setCurrentVideo(null); setVideoStartTime(null); }}
+                  />
+                ) : (
+                  <div className="aspect-video rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 flex flex-col items-center justify-center text-center p-4">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" className="text-gray-300 mb-2">
+                      <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/>
+                    </svg>
+                    <p className="text-[10px] font-semibold text-gray-400">
+                      Nessun video selezionato
+                    </p>
+                    <p className="text-[9px] text-gray-300 mt-1">
+                      Clicca timestamp o link nei messaggi AI
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 min-w-0 relative 2xl:order-1">
             {/* Etichetta diagonale a 45° ancorata all'angolo superiore sinistro
                 della card: l'unico richiamo "prova la demo".
 
@@ -885,8 +934,8 @@ export default function DemoSection() {
                           </motion.div>
                         ))}
 
-                        {loading && (
-                          <div className="flex gap-2.5 max-w-3xl">
+                        {thinking && (
+                          <div className="flex gap-2.5 max-w-3xl" aria-live="polite" aria-label="L'AI sta pensando">
                             <Image
                               src="/resumari.png"
                               alt="Resumari"
@@ -895,10 +944,11 @@ export default function DemoSection() {
                               className="w-6 h-6 shrink-0 rounded-full object-cover bg-transparent"
                               style={{ background: "transparent" }}
                             />
-                            <div className="bg-gray-50/50 dark:bg-zinc-950/60 px-3.5 py-2.5 rounded-2xl rounded-bl-sm border border-gray-100 dark:border-zinc-800 flex items-center gap-1">
+                            <div className="bg-gray-50/50 dark:bg-zinc-950/60 px-3.5 py-2.5 rounded-2xl rounded-bl-sm border border-gray-100 dark:border-zinc-800 flex items-center gap-1.5">
                               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
                               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]" />
                               <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" />
+                              <span className="ml-1 text-[11px] font-semibold text-gray-400">Sto pensando…</span>
                             </div>
                           </div>
                         )}
@@ -929,17 +979,17 @@ export default function DemoSection() {
                         // poteva più annullare la richiesta.
                         disabled={loading ? false : !input.trim() || userMsgCount >= DEMO_MESSAGE_LIMIT}
                         aria-busy={loading}
-                        aria-label={loading ? "Generazione in corso, clicca per annullare" : "Invia messaggio"}
-                        title={loading ? "Generazione in corso — clicca per annullare" : "Invia"}
+                        aria-label={loading ? "Generazione in corso, clicca per fermare" : "Invia messaggio"}
+                        title={loading ? "Ferma generazione" : "Invia"}
                         className={`absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center transition-all ${
                           loading
-                            ? "bg-red-500 text-white shadow-lg shadow-red-500/30"
+                            ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-lg hover:scale-105 active:scale-95 cursor-pointer"
                             : input.trim() && userMsgCount < DEMO_MESSAGE_LIMIT
                               ? "bg-gray-900 text-white hover:scale-105 active:scale-95 shadow-lg"
                               : "bg-gray-200 text-gray-400"
                         }`}
                       >
-                        {loading ? <RecordingIndicator /> : <Send size={15} />}
+                        {loading ? <GeneratingIndicator /> : <Send size={15} />}
                       </button>
                     </div>
                   </div>
@@ -948,38 +998,6 @@ export default function DemoSection() {
             </div>
           </div>
 
-          {/* Preview video: colonna stretta, il player mantiene il 16:9 e
-              si riduce insieme alla card. */}
-          <div className="hidden 2xl:block w-[360px] min-[1920px]:w-[420px] min-[2560px]:w-[480px] shrink-0 self-start">
-            <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-gray-200 dark:border-zinc-800 shadow-xl shadow-purple-500/5 overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
-                <span className="text-[11px] font-black text-gray-900 dark:text-gray-100 uppercase tracking-wider">
-                  Video in riproduzione
-                </span>
-              </div>
-              <div className="p-3">
-                {currentVideo ? (
-                  <YoutubeEmbed
-                    videoId={currentVideo}
-                    startTime={videoStartTime}
-                    onClose={() => { setCurrentVideo(null); setVideoStartTime(null); }}
-                  />
-                ) : (
-                  <div className="aspect-video rounded-2xl bg-gray-50 dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 flex flex-col items-center justify-center text-center p-4">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" className="text-gray-300 mb-2">
-                      <path d="M23.5 6.19a3.02 3.02 0 0 0-2.12-2.14C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.38.55A3.02 3.02 0 0 0 .5 6.19 31.6 31.6 0 0 0 0 12a31.6 31.6 0 0 0 .5 5.81 3.02 3.02 0 0 0 2.12 2.14c1.88.55 9.38.55 9.38.55s7.5 0 9.38-.55a3.02 3.02 0 0 0 2.12-2.14A31.6 31.6 0 0 0 24 12a31.6 31.6 0 0 0-.5-5.81zM9.55 15.57V8.43L15.82 12l-6.27 3.57z"/>
-                    </svg>
-                    <p className="text-[10px] font-semibold text-gray-400">
-                      Nessun video selezionato
-                    </p>
-                    <p className="text-[9px] text-gray-300 mt-1">
-                      Clicca timestamp o link nei messaggi AI
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* CTA */}

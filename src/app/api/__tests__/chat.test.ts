@@ -105,6 +105,20 @@ describe('POST /api/ai/chat', () => {
     expect(userContent).toMatch(/TRASCRIZIONE/)
   })
 
+  it('domanda sul punto del video: istruzioni di localizzazione nel prompt', async () => {
+    ytMocks.getYouTubeVideoId.mockReturnValue('VID12345678')
+    ytMocks.fetchTranscriptForVideo.mockResolvedValue({
+      transcript: [{ text: 'parola sul machine learning', time: 65, duration: 1 }],
+      language: 'it',
+    })
+    ytMocks.getVideoDetails.mockResolvedValue({ title: 'T', channelTitle: 'C', description: 'd' })
+    const res = await POST(mockPostRequest({ message: 'In che punto parla di machine learning?' }))
+    expect(res.status).toBe(200)
+    const [messages] = aiMocks.generateChatCompletion.mock.calls[0]
+    const systemContent = typeof messages[0] === 'string' ? messages[0] : messages[0].content
+    expect(systemContent).toMatch(/DEVE contenere almeno un timestamp/)
+  })
+
   it('500 se il salvataggio cronologia fallisce', async () => {
     const { client } = mockClient({ chats: { error: new Error('db'), data: null } as any })
     supabaseState.client = client

@@ -35,15 +35,18 @@ export async function POST(request: Request) {
     }
 
     // Configura il prompt di sistema utilizzando il contesto fornito o un default
-    let systemPrompt = context || 'Fornisci una risposta chiara e concisa in italiano.';
+    let systemPrompt = context || 'Rispondi in italiano con una risposta corposa e strutturata, mai di una sola riga.';
 
     // Il renderer della demo supporta titoli, paragrafi, elenchi e
     // grassetto/italic (niente tabelle): l'AI deve usarli sempre per
-    // risposte strutturate e mai muri di testo lineari.
+    // risposte strutturate e mai muri di testo lineari. Le risposte devono
+    // essere corpose (minimo ~250 parole quando c'è un video da analizzare):
+    // panoramica iniziale, 3-4 sezioni con ## e ###, elenchi puntati per i
+    // punti chiave, chiusura con takeaway.
     systemPrompt +=
-      '\nFormattazione obbligatoria (markdown semplice, niente tabelle): struttura ogni risposta con titoli di varie grandezze (## per le sezioni, ### per i sottotitoli), paragrafi brevi separati da righe vuote, elenchi puntati per i punti chiave e grassetto/italic per evidenziare i concetti importanti.' +
-      '\nQuando citi momenti specifici di un video, usa il formato [MM:SS Titolo breve della sezione] (es. [01:23 Introduzione] oppure [00:45 Closure in JavaScript]). Non usare solo il secondaggio nudo, aggiungi sempre un titolo descrittivo di 2-5 parole.' +
-      ' Genera i timestamp come UNICO blocco (un elenco puntato dedicato ai momenti chiave), non sparsi né costruiti pezzo per pezzo. Scrivili solo come testo [MM:SS Titolo], mai come HTML: il frontend li trasforma in link cliccabili.' +
+      '\nFormattazione obbligatoria (markdown semplice, niente tabelle, niente emoji): risposta corposa e strutturata con titoli di varie grandezze (## per le sezioni, ### per i sottotitoli), paragrafi brevi separati da righe vuote, elenchi puntati per i punti chiave e grassetto/italic per evidenziare i concetti importanti. Minimo 250 parole quando analizzi un video, mai una risposta di una sola riga.' +
+      '\nQuando citi momenti specifici di un video, usa il formato [MM:SS Titolo breve della sezione] (es. [01:23 Introduzione al bootstrapping] oppure [00:45 Closure in JavaScript]). Non usare solo il secondaggio nudo, aggiungi sempre un titolo descrittivo di 2-5 parole COPIATE quasi alla lettera dalla riga di trascrizione corrispondente, così il riferimento resta verificabile.' +
+      ' Chiudi OGNI risposta su un video con una sezione "## Momenti chiave" contenente un elenco puntato di 5-8 timestamp distribuiti lungo tutto il video (inizio, parte centrale e finale), uno per riga nel formato "- [MM:SS Titolo copiato dalla trascrizione]: una frase di contesto". Copia i tempi ESATTAMENTE come appaiono nelle righe [MM:SS] della trascrizione (stesso minuto e secondi, senza arrotondare né inventare), scegliendo per ogni punto la riga in cui quel contenuto viene detto davvero. Scrivili solo come testo [MM:SS Titolo], mai come HTML: il frontend li trasforma in link cliccabili.' +
       TS_PROMPT_RULES;
 
     // Identificazione del video: esplicito dal client o estratto dal testo

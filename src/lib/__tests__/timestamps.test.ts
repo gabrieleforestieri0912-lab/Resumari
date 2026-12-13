@@ -6,6 +6,7 @@ import {
   buildTranscriptIndex,
   formatTimestamp,
   getTranscriptIndex,
+  isLocateQuestion,
   parseTimeToSeconds,
   tokenize,
   type TimedSegment,
@@ -156,6 +157,22 @@ describe('alignTimestampsInMarkdown', () => {
   it('cache l indice per lo stesso array di segmenti', () => {
     expect(getTranscriptIndex(transcript)).toBe(getTranscriptIndex(transcript))
     expect(getTranscriptIndex([...transcript])).not.toBe(getTranscriptIndex(transcript))
+  })
+})
+
+describe('isLocateQuestion', () => {
+  it('riconosce le domande sul punto del video', () => {
+    expect(isLocateQuestion('In che punto parla della pasta?')).toBe(true)
+    expect(isLocateQuestion('Dove dice che le reti neurali generalizzano?')).toBe(true)
+    expect(isLocateQuestion('A che minuto nomina il giardinaggio?')).toBe(true)
+    expect(isLocateQuestion('Quando parla di produttività?')).toBe(true)
+    expect(isLocateQuestion('Where does he talk about gardening?')).toBe(true)
+  })
+
+  it('ignora le domande generiche', () => {
+    expect(isLocateQuestion('Riassumi questo video')).toBe(false)
+    expect(isLocateQuestion('Di cosa parla il video?')).toBe(false)
+    expect(isLocateQuestion('')).toBe(false)
   })
 })
 

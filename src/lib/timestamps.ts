@@ -348,6 +348,26 @@ export const TS_PROMPT_RULES =
   ' Se la riga non indica chiaramente quando inizia quanto stai descrivendo, scrivi il momento solo per i passaggi di cui sei sicuro.' +
   ' Meglio nessun timestamp che uno sbagliato: un link che porta nel punto sbagliato fa perdere tempo alla persona che legge.';
 
+/**
+ * Istruzioni aggiuntive quando l'utente chiede DOVE nel video si parla di
+ * qualcosa ("dove dice che…?", "a che minuto…?", "in che punto…?").
+ * Senza queste il modello risponde con un riassunto testuale senza alcun
+ * riferimento cliccabile, e l'utente non sa dove saltare nel video.
+ */
+export const LOCATE_PROMPT_RULES =
+  '\nL\u2019utente chiede in quale PUNTO del video si parla di qualcosa: la risposta DEVE contenere almeno un timestamp nel formato [MM:SS Titolo breve] copiato da una riga della trascrizione in cui quel contenuto viene detto davvero. ' +
+  'Dopo il timestamp aggiungi una frase che riassume cosa viene detto in quel punto, citando quasi alla lettera le parole della trascrizione. ' +
+  'Se nella trascrizione non trovi quel contenuto, dillo esplicitamente ("non ne parla nel video") invece di indicare un minuto a caso.';
+
+/** Domanda che chiede di localizzare un punto del video (it/en). */
+const LOCATE_RE =
+  /(dove|in che punto|a che (minuto|punto|ora)|quando (parla|dice|viene|nomina)|quale momento|quale punto|a quale minut|which (part|moment|minute)|what (time|timestamp|minute)|where (does|in the video)|timestamp|capitolo|chapter)/i;
+
+/** `true` se il messaggio chiede dove/quando nel video si parla di qualcosa. */
+export function isLocateQuestion(message: string): boolean {
+  return LOCATE_RE.test(message || '');
+}
+
 // L'indice costa O(segmenti × finestre): su una trascrizione lunga rifarlo a
 // ogni render di ogni messaggio sarebbe inutilmente pesante. La cache è su
 // WeakMap, quindi si libera da sola quando la trascrizione non serve più.
