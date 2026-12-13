@@ -14,3 +14,9 @@ export const KEY_PREFIX = 'rsm_live_'
  * Applicato da `POST /api/keys` e mostrato nella pagina /api-keys.
  */
 export const MAX_API_KEYS_PER_USER = 3
+
+/**
+ * Richieste consentite per chiave in una finestra di un minuto.
+ * Applicato da `@/lib/api-auth` (API REST e MCP) e mostrato in /api-keys e /docs.
+ */
+export const API_RATE_LIMIT_PER_MINUTE = 30

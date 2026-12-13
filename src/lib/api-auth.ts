@@ -3,12 +3,13 @@ import jwt from 'jsonwebtoken'
 import { findApiKeyByKeyHash, touchApiKey, findUserById } from '@/lib/db'
 import type { User } from '@/lib/types'
 import { verifyAccessToken } from '@/lib/mcp-oauth'
+import { API_RATE_LIMIT_PER_MINUTE } from '@/lib/api-keys'
 
 // Configurazione del rate limit specifico per le chiamate via API Key.
 // Doppio backend come in `@/lib/rate-limit`: Supabase (`rate_limits`,
 // chiave `apikey:<id>`) quando disponibile, Map in-memory come fallback.
 const RATE_LIMIT_WINDOW = 60 * 1000
-const MAX_PER_MINUTE = 30
+const MAX_PER_MINUTE = API_RATE_LIMIT_PER_MINUTE
 // Store in-memory per il tracciamento delle richieste per chiave API
 const memoryStore = new Map<string, number[]>()
 

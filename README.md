@@ -3,6 +3,10 @@
 Piattaforma SaaS che trasforma i video YouTube in trascrizioni istantanee, riassunti intelligenti
 e chat interattive. Include un'**estensione Chrome**, un **server MCP** e una **API pubblica**.
 
+Guida per gli utenti: [`/docs`](https://resumari.vercel.app/docs) (sorgente in `src/app/docs/page.tsx`).
+Storico delle modifiche: [`/changelog`](https://resumari.vercel.app/changelog), dati in `src/lib/changelog.ts`:
+aggiungi lì un rilascio quando una modifica è visibile agli utenti.
+
 ## Funzionalità
 
 - **Trascrizione istantanea** di video YouTube (con rilevamento automatico della lingua)

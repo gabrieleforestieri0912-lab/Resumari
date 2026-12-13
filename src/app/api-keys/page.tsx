@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSessionRestored } from "@/lib/session";
 import { getPlanLimit, PLAN_LIMITS, PLAN_PRICES, CREDIT_COSTS } from "@/lib/plans";
-import { MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
+import { API_RATE_LIMIT_PER_MINUTE, MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
 
 // Numeri mostrati in pagina: presi dal catalogo condiviso con il server, così
 // non possono divergere da limiti e prezzi effettivamente applicati.
@@ -186,7 +186,7 @@ const faqs = [
   },
   {
     q: "Quali sono i rate limit?",
-    a: "30 richieste al minuto per chiave API. Per volumi superiori, contattaci per un piano personalizzato.",
+    a: `${API_RATE_LIMIT_PER_MINUTE} richieste al minuto per chiave API. Per volumi superiori, contattaci per un piano personalizzato.`,
   },
   {
     q: "Cosa succede se un video non ha transcript?",

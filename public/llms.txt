@@ -15,6 +15,8 @@ Resumari aiuta professionisti, studenti e creator a risparmiare ore di visione e
 ## Pagine principali
 
 - [Home](https://resumari.vercel.app/): panoramica del prodotto, funzionalità, demo interattiva e FAQ.
+- [Documentazione](https://resumari.vercel.app/docs): guida completa all'uso di web app, estensione Chrome, crediti, API REST e server MCP.
+- [Changelog](https://resumari.vercel.app/changelog): elenco delle modifiche al prodotto, dal più recente.
 - [Strumenti gratuiti](https://resumari.vercel.app/tools): raccolta di free tools per creator YouTube.
 - [MCP Server](https://resumari.vercel.app/mcp): istruzioni per collegare Resumari a ChatGPT, Claude.ai e altri client MCP tramite l'URL `https://resumari.vercel.app/api/mcp`.
 - [API](https://resumari.vercel.app/api-keys): documentazione e gestione delle chiavi API per la trascrizione video programmatica.
