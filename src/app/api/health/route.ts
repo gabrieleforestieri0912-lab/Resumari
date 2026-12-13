@@ -82,6 +82,7 @@ export async function GET() {
     checks.db_api_keys = await tableStatus(TABLES.API_KEYS);
     checks.db_rate_limits = await tableStatus(TABLES.RATE_LIMITS);
     checks.db_mcp_jobs = await tableStatus(TABLES.MCP_JOBS);
+    checks.db_youtube_channels = await tableStatus(TABLES.YOUTUBE_CHANNELS);
   }
 
   // Definisce quali variabili sono assolutamente necessarie per il funzionamento del sistema

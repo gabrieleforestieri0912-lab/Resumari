@@ -70,4 +70,6 @@ export const TABLES = {
   RATE_LIMITS: 'rate_limits',
   /** Snapshot dei job di trascrizione esposti via MCP. */
   MCP_JOBS: 'mcp_jobs',
+  /** Canali YouTube collegati dall'utente (solo dati pubblici, nessun token). */
+  YOUTUBE_CHANNELS: 'youtube_channels',
 } as const

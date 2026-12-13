@@ -105,6 +105,20 @@ describe('POST /api/ai/chat', () => {
     expect(userContent).toMatch(/TRASCRIZIONE/)
   })
 
+  it('con un account YouTube collegato, il prompt conosce i canali dell’utente', async () => {
+    const { client } = mockClient({
+      youtube_channels: {
+        data: [{ channel_id: 'UC123', title: 'Metodo di studio', custom_url: '@metodo', thumbnail_url: null, subscriber_count: 10, video_count: 2 }],
+        error: null,
+      },
+    })
+    supabaseState.client = client
+    const res = await POST(mockPostRequest({ message: 'Che argomenti tratto nel mio canale?' }))
+    expect(res.status).toBe(200)
+    const [messages] = aiMocks.generateChatCompletion.mock.calls[0]
+    expect(messages[0].content).toContain('Metodo di studio (@metodo')
+  })
+
   it('invia al modello i messaggi precedenti, tra il prompt di sistema e la domanda', async () => {
     const res = await POST(mockPostRequest({
       message: 'Spiegami meglio il secondo punto',

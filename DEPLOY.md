@@ -41,10 +41,22 @@ incorporate al momento della build):
   e incolla il secret in `STRIPE_WEBHOOK_SECRET`.
 - **Google OAuth**: nella Google Cloud Console aggiungi `https://resumari.vercel.app/api/auth/callback/google`
   (e l'URI di callback di NextAuth) alle **Authorized redirect URIs**.
+- **Collegamento YouTube** (Impostazioni → YouTube), nello stesso progetto Google Cloud del
+  login con Google:
+  1. abilita la **YouTube Data API v3**;
+  2. aggiungi `https://resumari.vercel.app/api/youtube/callback` alle **Authorized redirect URIs**
+     del client OAuth (e `http://localhost:3000/api/youtube/callback` per lo sviluppo);
+  3. nella **schermata di consenso OAuth** aggiungi lo scope
+     `https://www.googleapis.com/auth/youtube.readonly`. È uno scope *sensibile*: finché l'app è in
+     modalità "Testing" funziona solo per gli utenti di test inseriti lì; per aprirlo a tutti serve
+     la verifica di Google (link a privacy policy e termini, video dimostrativo dell'uso dello scope).
+  Non servono nuove variabili: usa `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Senza, la sezione
+  mostra che il collegamento non è attivo.
 - **Resend**: verifica il dominio `resumari.vercel.app` (record DNS SPF/DKIM) così le email da
   `noreply@resumari.com` non finiscono in spam.
 - **Supabase**: applica **tutte** le migration in `supabase/migrations/`, nell'ordine:
-  `migration-api-keys.sql`, `migration-rate-limits.sql`, `migration-transcripts.sql`, `migration-mcp-jobs.sql`.
+  `migration-api-keys.sql`, `migration-rate-limits.sql`, `migration-transcripts.sql`, `migration-mcp-jobs.sql`,
+  `migration-youtube-channels.sql` (canali YouTube collegati dagli utenti).
   `migration-api-keys.sql` e `migration-rate-limits.sql` sono obbligatorie per API key e rate limit,
   `migration-mcp-jobs.sql` per i job del server MCP. Tutte abilitano RLS: le tabelle sono
   gestite solo dal service role.
@@ -52,7 +64,7 @@ incorporate al momento della build):
   - `status: ok` (con `degraded` il DB non è raggiungibile o la chiave non è `service_role`);
   - `supabase_host` = il progetto Supabase **reale**;
   - `supabase_key_role: service_role`;
-  - `db_users`, `db_api_keys`, `db_rate_limits`, `db_mcp_jobs` = `ok` (le migration sono applicate).
+  - `db_users`, `db_api_keys`, `db_rate_limits`, `db_mcp_jobs`, `db_youtube_channels` = `ok` (le migration sono applicate).
 - **SEO**: la sitemap è in `public/sitemap.xml` e referenziata dal `robots.txt`; registra
   il dominio nella **Google Search Console** e invia la sitemap.
 - **MCP**: `https://<dominio>/.well-known/oauth-protected-resource` e

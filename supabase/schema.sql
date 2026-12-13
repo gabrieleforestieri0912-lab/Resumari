@@ -197,3 +197,19 @@ CREATE INDEX IF NOT EXISTS idx_mcp_jobs_user_id ON public.mcp_jobs(user_id);
 CREATE INDEX IF NOT EXISTS idx_transcripts_video_id ON public.transcripts(video_id);
 CREATE INDEX IF NOT EXISTS idx_transcripts_user_id ON public.transcripts(user_id);
 CREATE INDEX IF NOT EXISTS idx_verification_codes_email ON public.verification_codes(email);
+
+-- Canali YouTube collegati (vedi migrations/migration-youtube-channels.sql).
+CREATE TABLE IF NOT EXISTS public.youtube_channels (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    channel_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    custom_url TEXT,
+    thumbnail_url TEXT,
+    subscriber_count BIGINT,
+    video_count BIGINT,
+    connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, channel_id)
+);
+CREATE INDEX IF NOT EXISTS idx_youtube_channels_user_id ON public.youtube_channels(user_id);
+ALTER TABLE public.youtube_channels ENABLE ROW LEVEL SECURITY;

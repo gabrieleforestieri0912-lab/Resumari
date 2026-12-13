@@ -13,6 +13,7 @@ import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
 import { getVideoContext, getYouTubeVideoId } from '@/lib/youtube';
 import { sanitizeChatHistory, type HistoryTurn } from '@/lib/chat-history';
+import { channelsPromptLine, getUserChannels } from '@/lib/youtube-account';
 import {
   buildTimedTranscript,
   TS_PROMPT_RULES,
@@ -103,6 +104,12 @@ export async function POST(request: Request) {
     systemPrompt +=
       "\nFormattazione obbligatoria (markdown): struttura ogni risposta con titoli di varie grandezze (## per le sezioni, ### per i sottotitoli), paragrafi brevi separati da righe vuote, elenchi puntati per i punti chiave e grassetto/italic per evidenziare i concetti importanti. Mai un muro di testo lineare." +
       "\nQuando citi momenti specifici di un video, usa il formato [MM:SS Titolo breve della sezione] (es. [01:23 Introduzione]).";
+    // Canali collegati in Impostazioni → YouTube: "il mio canale" ha un significato.
+    try {
+      systemPrompt += channelsPromptLine(await getUserChannels(user.id));
+    } catch {
+      // Tabella non ancora migrata o database irraggiungibile: la chat funziona lo stesso.
+    }
     let contextData = "";
 
     // Aggiunta del contesto da documenti

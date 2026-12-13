@@ -9,6 +9,7 @@ import { clearSession, useSessionRestored } from "@/lib/session";
 import { getCreditsUsage, isPaidPlan } from "@/lib/plans";
 import Image from "next/image";
 import { useTheme } from "next-themes";
+import YouTubeAccountSection from "@/components/settings/YouTubeAccountSection";
 import {
   ArrowLeft,
   Home,
@@ -656,6 +657,14 @@ export default function Settings() {
               <button onClick={() => setTheme("system")} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${theme === 'system' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white dark:bg-zinc-800 text-gray-500 border-gray-200 dark:border-zinc-700'}`}>Auto</button>
             </div>
           </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.095 }}
+        >
+          <YouTubeAccountSection />
         </motion.div>
 
         <motion.div
