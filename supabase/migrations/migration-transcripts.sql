@@ -19,3 +19,6 @@ CREATE TABLE IF NOT EXISTS transcripts (
 
 CREATE INDEX IF NOT EXISTS idx_transcripts_user_id ON transcripts(user_id);
 CREATE INDEX IF NOT EXISTS idx_transcripts_user_created ON transcripts(user_id, created_at DESC);
+
+-- Gestita solo dal service role: nessun accesso diretto dal browser.
+ALTER TABLE transcripts ENABLE ROW LEVEL SECURITY;

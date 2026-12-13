@@ -56,7 +56,8 @@ incorporate al momento della build):
   `noreply@resumari.com` non finiscono in spam.
 - **Supabase**: applica **tutte** le migration in `supabase/migrations/`, nell'ordine:
   `migration-api-keys.sql`, `migration-rate-limits.sql`, `migration-transcripts.sql`, `migration-mcp-jobs.sql`,
-  `migration-youtube-channels.sql` (canali YouTube collegati dagli utenti).
+  `migration-youtube-channels.sql` (canali YouTube collegati dagli utenti) e per ultima
+  `migration-security-rls.sql`, che chiude tutte le tabelle all'accesso con la chiave pubblica.
   `migration-api-keys.sql` e `migration-rate-limits.sql` sono obbligatorie per API key e rate limit,
   `migration-mcp-jobs.sql` per i job del server MCP. Tutte abilitano RLS: le tabelle sono
   gestite solo dal service role.

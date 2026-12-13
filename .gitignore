@@ -43,3 +43,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .env.local 
+
+# cache locale della CLI di Supabase
+supabase/.temp/
