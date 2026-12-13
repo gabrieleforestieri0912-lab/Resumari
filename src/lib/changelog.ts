@@ -37,6 +37,52 @@ export const CHANGE_KIND_ORDER: ChangeKind[] = ['nuovo', 'migliorato', 'corretto
 /** Rilasci dal più recente al più vecchio. */
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-13',
+    title: 'Trascrizioni più affidabili, canali YouTube e banner cookie',
+    changes: [
+      {
+        kind: 'nuovo',
+        text: 'Puoi collegare il tuo account YouTube dalle Impostazioni: in chat l’assistente sa quali sono i tuoi canali. Resumari legge solo i dati pubblici del canale e revoca subito l’accesso',
+      },
+      {
+        kind: 'nuovo',
+        text: 'Banner dei cookie: la misurazione anonima di visite e velocità parte solo se la accetti, e la scelta si cambia da “Preferenze cookie” nel footer',
+      },
+      {
+        kind: 'nuovo',
+        text: 'La chat ricorda i messaggi precedenti, quindi puoi chiedere “spiegami meglio il secondo punto”',
+      },
+      {
+        kind: 'nuovo',
+        text: 'Pagine Documentazione e Changelog',
+      },
+      {
+        kind: 'migliorato',
+        text: 'Nei video lunghi l’assistente legge tutta la trascrizione, dall’inizio alla fine, invece dei soli primi minuti',
+      },
+      {
+        kind: 'migliorato',
+        text: 'La trascrizione usa la lingua originale del video invece di una traduzione',
+      },
+      {
+        kind: 'corretto',
+        text: 'I timestamp corretti non vengono più spostati o tolti, anche quando rispondi in italiano su un video in inglese',
+      },
+      {
+        kind: 'corretto',
+        text: 'In una chat con più video ogni risposta viene verificata sulla trascrizione del suo video',
+      },
+      {
+        kind: 'corretto',
+        text: 'Il login con Google tramite Supabase verifica l’account prima di aprire la sessione',
+      },
+      {
+        kind: 'rimosso',
+        text: 'Le trascrizioni con tempi stimati: senza tempi reali il video risulta senza trascrizione, invece di mostrare timestamp sbagliati',
+      },
+    ],
+  },
+  {
     date: '2026-10-21',
     title: 'Estensione più pulita su YouTube',
     changes: [

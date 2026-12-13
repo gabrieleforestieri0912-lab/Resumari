@@ -527,6 +527,20 @@ export default function DocsPage() {
                 dell’interfaccia (italiano o inglese), tema chiaro o scuro e formato di esportazione.
               </li>
               <li>
+                <strong className="font-medium">Collegare YouTube</strong>: in{" "}
+                <A href="/settings#youtube">Impostazioni</A>, sezione YouTube, scegli l’account Google (o
+                l’account brand) che gestisce il tuo canale. Resumari legge una sola volta nome, handle,
+                immagine, iscritti e numero di video, poi revoca l’accesso. Da quel momento in chat puoi
+                parlare del “mio canale” e l’assistente sa a quale ti riferisci. Per più canali ripeti il
+                collegamento con ciascun account; ogni canale si scollega dalla stessa sezione.
+              </li>
+              <li>
+                <strong className="font-medium">Cookie</strong>: senza consenso usiamo solo
+                l’archiviazione tecnica del browser. La misurazione anonima di visite e velocità parte
+                solo se scegli “Accetta” nel banner; puoi cambiare idea da “Preferenze cookie” in fondo
+                alla pagina.
+              </li>
+              <li>
                 <strong className="font-medium">Eliminare l’account</strong>: in Impostazioni, nella sezione
                 in fondo. Cancella il profilo insieme a conversazioni, trascrizioni e chiavi API, e non si
                 può annullare.

@@ -22,7 +22,7 @@ export default function PrivacyPolicy() {
           </span>
         </h1>
         <p className="text-sm text-gray-400 dark:text-gray-500 mb-12">
-          Ultimo aggiornamento: 28 marzo 2026
+          Ultimo aggiornamento: 13 dicembre 2026
         </p>
 
         <div className="space-y-10 text-gray-600 dark:text-gray-300 leading-relaxed">
@@ -117,8 +117,10 @@ export default function PrivacyPolicy() {
             <ul className="list-disc pl-6 space-y-2">
               <li>
                 <strong>Fornitori di servizi:</strong> Supabase (database e autenticazione),
-                Stripe (pagamenti), Groq (AI), Resend (email), che operano sotto le rispettive politiche di
-                privacy.
+                Stripe (pagamenti), xKiro e Groq (elaborazione AI di testi e audio), Resend (email),
+                Vercel (hosting e, solo con il tuo consenso, misurazione anonima di visite e prestazioni)
+                e Google (accesso con Google e, se lo colleghi, lettura dei tuoi canali YouTube), che
+                operano sotto le rispettive politiche di privacy.
               </li>
               <li>
                 <strong>Obblighi legali:</strong> quando richiesto dalla legge o
@@ -156,18 +158,103 @@ export default function PrivacyPolicy() {
             </ul>
           </section>
 
-          <section>
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">8. Cookie</h2>
-            <p>
-              Utilizziamo cookie strettamente necessari per il funzionamento
-              della piattaforma (autenticazione, sessione). Non utilizziamo
-              cookie di profilazione o di terze parti a scopo pubblicitario.
+          <section id="cookie" className="scroll-mt-28">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
+              8. Cookie e archiviazione nel browser
+            </h2>
+            <p className="mb-3">
+              Non usiamo cookie di profilazione né cookie pubblicitari di terze parti.
+            </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li>
+                <strong>Tecnici, sempre attivi:</strong> il token di accesso, il tema, la lingua, le
+                preferenze di esportazione, le conversazioni salvate sul dispositivo e la tua scelta sui
+                cookie restano nell&apos;archiviazione locale del browser. L&apos;accesso con Google
+                usa i cookie di sessione di NextAuth, e il collegamento dell&apos;account YouTube usa
+                un cookie tecnico di 10 minuti per verificare che a completarlo sia chi lo ha avviato.
+                Servono al funzionamento del sito e non richiedono consenso.
+              </li>
+              <li>
+                <strong>Misurazione, solo con consenso:</strong> se scegli &quot;Accetta&quot; nel banner,
+                Vercel Web Analytics e Speed Insights raccolgono in forma anonima e aggregata le pagine
+                visitate e i tempi di caricamento. Se rifiuti, o chiudi il banner, questi strumenti non
+                vengono caricati.
+              </li>
+            </ul>
+            <p className="mt-3">
+              Puoi cambiare la tua scelta in qualsiasi momento dal link &quot;Preferenze cookie&quot; in
+              fondo a ogni pagina. La scelta vale 12 mesi, poi il banner viene riproposto.
+            </p>
+          </section>
+
+          <section id="youtube" className="scroll-mt-28">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
+              9. Account YouTube collegato
+            </h2>
+            <p className="mb-3">
+              Se scegli di collegare il tuo account YouTube dalle Impostazioni, chiediamo a Google
+              soltanto il permesso di lettura (<code>youtube.readonly</code>) e lo usiamo una volta sola
+              per leggere i canali del tuo account: identificativo, nome, handle, immagine del profilo,
+              numero di iscritti e numero di video.
+            </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li>
+                Questi dati servono solo a far sapere all&apos;assistente quali sono i tuoi canali
+                quando ne parli in chat. Non li condividiamo con terzi e non li usiamo per pubblicità.
+              </li>
+              <li>
+                Non conserviamo alcun token di accesso a Google: viene revocato subito dopo la lettura.
+                Non possiamo quindi accedere di nuovo al tuo account né modificare nulla sul tuo canale.
+              </li>
+              <li>
+                Puoi scollegare un canale in qualsiasi momento dalle Impostazioni: i suoi dati vengono
+                cancellati. Eliminando l&apos;account vengono cancellati tutti.
+              </li>
+            </ul>
+            <p className="mt-3">
+              L&apos;uso delle informazioni ricevute dalle API di Google rispetta la{" "}
+              <a
+                href="https://developers.google.com/terms/api-services-user-data-policy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-purple-600 font-semibold hover:underline"
+              >
+                Google API Services User Data Policy
+              </a>
+              , inclusi i requisiti di uso limitato (Limited Use). Il servizio usa i{" "}
+              <a
+                href="https://www.youtube.com/t/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-purple-600 font-semibold hover:underline"
+              >
+                Termini di servizio di YouTube
+              </a>{" "}
+              e i dati sono trattati anche secondo le{" "}
+              <a
+                href="https://policies.google.com/privacy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-purple-600 font-semibold hover:underline"
+              >
+                norme sulla privacy di Google
+              </a>
+              . Puoi revocare l&apos;accesso anche dalla pagina{" "}
+              <a
+                href="https://myaccount.google.com/permissions"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-purple-600 font-semibold hover:underline"
+              >
+                autorizzazioni del tuo account Google
+              </a>
+              .
             </p>
           </section>
 
           <section>
             <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
-              9. Modifiche a questa Privacy Policy
+              10. Modifiche a questa Privacy Policy
             </h2>
             <p>
               Ci riserviamo il diritto di aggiornare questa Privacy Policy. Le
@@ -179,7 +266,7 @@ export default function PrivacyPolicy() {
 
           <section>
             <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">
-              10. Contatti
+              11. Contatti
             </h2>
             <p>
               Per qualsiasi domanda relativa a questa Privacy Policy, contattaci

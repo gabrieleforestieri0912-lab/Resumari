@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import React from "react";
+import CookiePreferencesButton from "./CookiePreferencesButton";
 
 // Social icons: Instagram + TikTok (mantenuti); Facebook/Twitter/LinkedIn rimossi.
 
@@ -167,6 +168,9 @@ export default function Footer() {
               >
                 Terms of Service
               </Link>
+            </li>
+            <li>
+              <CookiePreferencesButton className="font-medium text-gray-400 transition-all hover:text-[#7b2ff7] hover:pl-1" />
             </li>
           </ul>
         </div>

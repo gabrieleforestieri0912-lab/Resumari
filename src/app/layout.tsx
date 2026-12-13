@@ -3,8 +3,8 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 import PageTransition from "@/components/PageTransition";
 import PendingTranscriptHandler from "@/components/PendingTranscriptHandler";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Analytics } from "@vercel/analytics/next";
+import ConsentedAnalytics from "@/components/ConsentedAnalytics";
+import CookieBanner from "@/components/CookieBanner";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -139,8 +139,9 @@ export default function RootLayout({
         <Providers>
           <PendingTranscriptHandler />
           <PageTransition>{children}</PageTransition>
-          <SpeedInsights />
-          <Analytics />
+          {/* Misurazione solo con consenso: vedi CookieBanner e @/lib/consent. */}
+          <ConsentedAnalytics />
+          <CookieBanner />
         </Providers>
       </body>
     </html>
