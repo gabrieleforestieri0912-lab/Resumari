@@ -7,45 +7,7 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { List, Copy, Check, Plus, Trash2, AlertCircle } from "lucide-react";
 
-interface Chapter {
-  timestamp: string;
-  title: string;
-}
-
-function timestampToSeconds(ts: string): number {
-  const parts = ts.split(":");
-  if (parts.length === 3) {
-    return +parts[0] * 3600 + +parts[1] * 60 + +parts[2];
-  }
-  if (parts.length === 2) {
-    return +parts[0] * 60 + +parts[1];
-  }
-  return +parts[0] || 0;
-}
-
-function formatTimestamp(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-function parseTranscriptForChapters(text: string): { timestamp: string; title: string }[] {
-  const lines = text.split("\n");
-  const chapters: Chapter[] = [];
-  const tsRegex = /(?:^|\s)(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*[-–—]?\s*)(.+)/;
-
-  for (const line of lines) {
-    const match = line.match(tsRegex);
-    if (match) {
-      chapters.push({ timestamp: match[1], title: match[2].trim() });
-    }
-  }
-  return chapters;
-}
+import { chapterSeconds, formatChapterTime, parseChapters, validateChapters, type Chapter } from "@/lib/tools/chapters";
 
 export default function TimestampGeneratorPage() {
   const [transcript, setTranscript] = useState("");
@@ -57,7 +19,7 @@ export default function TimestampGeneratorPage() {
 
   const generateFromTranscript = useCallback(() => {
     if (!transcript.trim()) return;
-    const parsed = parseTranscriptForChapters(transcript);
+    const parsed = parseChapters(transcript);
     if (parsed.length > 0) {
       setChapters(parsed);
       setValidationMsg("");
@@ -74,37 +36,12 @@ export default function TimestampGeneratorPage() {
       .join("\n");
   }, [chapters]);
 
-  const validation = useMemo(() => {
-    const errors: string[] = [];
-    if (chapters.length < 3) {
-      errors.push("YouTube richiede almeno 3 capitoli per mostrare i chapters");
-    }
-    const sorted = chapters
-      .map((c, i) => ({ ...c, seconds: timestampToSeconds(c.timestamp), index: i }))
-      .sort((a, b) => a.seconds - b.seconds);
-
-    if (sorted.length > 0 && sorted[0].seconds !== 0) {
-      errors.push("Il primo capitolo deve partire da 0:00 (requisito YouTube)");
-    }
-
-    for (let i = 0; i < sorted.length; i++) {
-      if (i > 0 && sorted[i].seconds === sorted[i - 1].seconds) {
-        errors.push(`Capitolo "${sorted[i].title}" ha timestamp duplicato`);
-      }
-      if (!sorted[i].title.trim()) {
-        errors.push(`Capitolo a ${sorted[i].timestamp} senza titolo`);
-      }
-      if (sorted[i].index !== i) {
-        errors.push(`Capitolo "${sorted[i].title}" non in ordine`);
-      }
-    }
-    return errors;
-  }, [chapters]);
+  const validation = useMemo(() => validateChapters(chapters), [chapters]);
 
   const addChapter = () => {
     const last = chapters[chapters.length - 1];
-    const lastSec = timestampToSeconds(last.timestamp);
-    const newSec = formatTimestamp(lastSec + 60);
+    const lastSec = chapterSeconds(last.timestamp) ?? 0;
+    const newSec = formatChapterTime(lastSec + 60);
     setChapters([...chapters, { timestamp: newSec, title: "" }]);
   };
 

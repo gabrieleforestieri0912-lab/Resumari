@@ -332,7 +332,8 @@ export default function DocsPage() {
               <strong className="font-medium">Intero canale</strong> e incollare il link di un canale
               (<C>/@nome</C>, <C>/channel/…</C> o <C>/user/…</C>). Dall’estensione Chrome, il bottone
               sull’intestazione di un canale apre la pagina <A href="/videos">Trascrizioni</A> e
-              avvia la trascrizione di tutti i suoi video.
+              trascrive i suoi ultimi 10 video. Se il canale non si trova, la pagina te lo dice
+              invece di restare vuota.
             </P>
             <P>
               Ogni video trascritto costa come una trascrizione singola. Per canali e playlist
@@ -368,7 +369,7 @@ export default function DocsPage() {
               </li>
               <li>sulle miniature di home, ricerca e video correlati, lo stesso bottone in piccolo;</li>
               <li>
-                sull’intestazione di un canale, un bottone che trascrive tutti i video del canale.
+                sull’intestazione di un canale, un bottone che trascrive gli ultimi 10 video del canale.
               </li>
             </List>
             <P>

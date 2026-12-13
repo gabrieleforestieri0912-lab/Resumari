@@ -15,7 +15,8 @@ export default function TitleCounterPage() {
   const [description, setDescription] = useState("");
 
   const titleStats = useMemo(() => {
-    const len = title.length;
+    // Caratteri come li conta YouTube: un’emoji vale 1, non 2 (coppia UTF-16).
+    const len = [...title].length;
     return {
       len,
       words: title.trim() ? title.trim().split(/\s+/).length : 0,
@@ -42,7 +43,7 @@ export default function TitleCounterPage() {
   }, [title]);
 
   const descStats = useMemo(() => {
-    const len = description.length;
+    const len = [...description].length;
     return {
       len,
       words: description.trim() ? description.trim().split(/\s+/).length : 0,

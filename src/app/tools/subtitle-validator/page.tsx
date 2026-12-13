@@ -7,140 +7,15 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { CheckSquare, AlertTriangle, XCircle } from "lucide-react";
 
-interface ValidationIssue {
-  type: "error" | "warning";
-  line: number;
-  message: string;
-}
-
-function normalizeInput(input: string): string {
-  let text = input.replace(/^\uFEFF/, "").trim();
-  // Supporta VTT: rimuove header WEBVTT e blocchi NOTE/STYLE/REGION,
-  // poi la struttura è identica a SRT per la validazione.
-  if (/^WEBVTT/i.test(text)) {
-    text = text.replace(/^WEBVTT.*\n/, "");
-    text = text.replace(/^NOTE(?: .*)?\n(?:.*\n)*?\n/gm, "");
-    text = text.replace(/^(STYLE|REGION)(?: .*)?\n(?:.*\n)*?\n/gm, "");
-  }
-  return text.trim();
-}
-
-function parseSRT(srt: string) {
-  const blocks = normalizeInput(srt).split(/\n\s*\n/);
-  return blocks.map((block, i) => {
-    const lines = block.trim().split("\n");
-    // In VTT le cue possono avere un identificativo sulla prima riga:
-    // il timecode è la prima riga che contiene "-->".
-    const timeLine = lines.find((l) => l.includes("-->")) ?? lines[1] ?? "";
-    const timeMatch = timeLine.match(
-      /(\d{2}:\d{2}:\d{2}[,\.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,\.]\d{3})/
-    );
-    const textStart = lines.indexOf(timeLine) + 1;
-    return {
-      index: i + 1,
-      start: timeMatch?.[1]?.replace(",", ".") || "",
-      end: timeMatch?.[2]?.replace(",", ".") || "",
-      text: lines.slice(textStart >= 0 ? textStart : 2).join("\n").trim(),
-    };
-  });
-}
-
-function timeToSeconds(t: string): number {
-  const p = t.split(/[:.]/);
-  return +p[0] * 3600 + +p[1] * 60 + +p[2] + (+p[3] || 0) / 1000;
-}
-
-function validateSRT(srt: string): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  const blocks = parseSRT(srt);
-
-  if (blocks.length === 0) {
-    issues.push({ type: "error", line: 0, message: "Nessun blocco sottotitoli trovato" });
-    return issues;
-  }
-
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    if (!b.start || !b.end) {
-      issues.push({
-        type: "error",
-        line: i + 1,
-        message: `Blocco ${b.index}: Timecode mancanti o non validi`,
-      });
-      continue;
-    }
-
-    const start = timeToSeconds(b.start);
-    const end = timeToSeconds(b.end);
-
-    if (end <= start) {
-      issues.push({
-        type: "error",
-        line: i + 1,
-        message: `Blocco ${b.index}: Il tempo di fine è precedente o uguale a quello di inizio`,
-      });
-    }
-
-    if (!b.text) {
-      issues.push({
-        type: "warning",
-        line: i + 1,
-        message: `Blocco ${b.index}: Didascalia vuota`,
-      });
-    }
-
-    const duration = end - start;
-    const wordCount = b.text ? b.text.split(/\s+/).filter(Boolean).length : 0;
-    if (duration > 0 && wordCount / duration > 3) {
-      issues.push({
-        type: "warning",
-        line: i + 1,
-        message: `Blocco ${b.index}: Velocità di lettura troppo alta (${(wordCount / duration).toFixed(1)} parole/sec, max consigliato: 3)`,
-      });
-    }
-
-    if (i > 0) {
-      const prev = blocks[i - 1];
-      if (prev.end && b.start) {
-        const prevEnd = timeToSeconds(prev.end);
-        const currStart = timeToSeconds(b.start);
-        if (currStart < prevEnd) {
-          issues.push({
-            type: "error",
-            line: i + 1,
-            message: `Blocco ${b.index}: Timecode sovrapposti con il blocco ${prev.index}`,
-          });
-        }
-      }
-    }
-
-    if (duration < 1) {
-      issues.push({
-        type: "warning",
-        line: i + 1,
-        message: `Blocco ${b.index}: Durata molto breve (${duration.toFixed(1)}s)`,
-      });
-    }
-
-    if (duration > 10) {
-      issues.push({
-        type: "warning",
-        line: i + 1,
-        message: `Blocco ${b.index}: Durata lunga (${duration.toFixed(1)}s), considera di dividere`,
-      });
-    }
-  }
-
-  return issues;
-}
+import { validateSubtitles } from "@/lib/tools/subtitles";
 
 export default function SubtitleValidatorPage() {
   const [input, setInput] = useState("");
 
-  const issues = useMemo(() => {
-    if (!input.trim()) return [];
-    return validateSRT(input);
-  }, [input]);
+  const { blocks, issues } = useMemo(
+    () => (input.trim() ? validateSubtitles(input) : { blocks: 0, issues: [] }),
+    [input],
+  );
 
   const errorCount = issues.filter((i) => i.type === "error").length;
   const warningCount = issues.filter((i) => i.type === "warning").length;
@@ -183,7 +58,7 @@ export default function SubtitleValidatorPage() {
                 <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-green-50 dark:bg-green-950/40 border border-green-200">
                   <CheckSquare size={18} className="text-green-600" />
                   <span className="text-sm font-bold text-green-700 dark:text-green-300">
-                    {parseSRT(input).length} blocchi
+                    {blocks} blocchi
                   </span>
                 </div>
                 {errorCount > 0 && (
@@ -234,7 +109,7 @@ export default function SubtitleValidatorPage() {
                               : "text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          Riga {issue.line}
+                          {issue.block > 0 ? `Blocco ${issue.block}` : "File"}
                         </p>
                         <p
                           className={`text-sm ${

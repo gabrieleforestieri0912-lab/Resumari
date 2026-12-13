@@ -1,21 +1,13 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Eraser, Copy, Check, RotateCcw } from "lucide-react";
 
-// Elenco dei riempitivi da rimuovere: costante a livello di modulo, così l'identità
-// resta stabile tra i render e il useCallback qui sotto può essere memorizzato davvero.
-const fillerWords = [
-  "um", "uh", "ah", "er", "like", "you know", "actually", "basically",
-  "literally", "honestly", "i mean", "sort of", "kind of", "you see",
-  "well", "so", "anyway", "right",
-  "tipo", "cioè", "praticamente", "fondamentalmente", "diciamo",
-  "ecco", "allora", "insomma", "beh", "dunque", "mmh",
-];
+import { cleanTranscript } from "@/lib/tools/transcript-cleaner";
 
 export default function TranscriptCleanerPage() {
   const [input, setInput] = useState("");
@@ -25,39 +17,11 @@ export default function TranscriptCleanerPage() {
   const [fixFormatting, setFixFormatting] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const clean = useCallback((text: string) => {
-    let result = text;
+  const output = useMemo(
+    () => cleanTranscript(input, { removeTimestamps, removeFillers, removeSpeakers, fixFormatting }),
+    [input, removeTimestamps, removeFillers, removeSpeakers, fixFormatting],
+  );
 
-    if (removeTimestamps) {
-      result = result.replace(/\d{1,2}:\d{2}(?::\d{2})?(?:[,\.]\d{3})?\s*(?:-->|,)?\s*(?:\d{1,2}:\d{2}(?::\d{2})?(?:[,\.]\d{3})?)?\s*/g, "");
-      result = result.replace(/\[\d{1,2}:\d{2}(?::\d{2})?[,\.]?\d*\]/g, "");
-      result = result.replace(/\(\d{1,2}:\d{2}(?::\d{2})?[,\.]?\d*\)/g, "");
-    }
-
-    if (removeSpeakers) {
-      result = result.replace(/^[A-Za-z\s]+:\s*/gm, "");
-      result = result.replace(/^\[[A-Za-z\s]+\]\s*/gm, "");
-    }
-
-    if (removeFillers) {
-      const pattern = new RegExp(
-        `\\b(${fillerWords.join("|")})\\b[,\\s]*`,
-        "gi"
-      );
-      result = result.replace(pattern, "");
-    }
-
-    if (fixFormatting) {
-      result = result.replace(/\n{3,}/g, "\n\n");
-      result = result.replace(/[^\S\n]+/g, " ");
-      result = result.replace(/\s*([.!?])\s*/g, "$1 ");
-      result = result.trim();
-    }
-
-    return result;
-  }, [removeTimestamps, removeFillers, removeSpeakers, fixFormatting]);
-
-  const output = useMemo(() => clean(input), [input, clean]);
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(output);

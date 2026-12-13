@@ -23,6 +23,18 @@ import {
   ChevronDown,
 } from "lucide-react";
 
+/**
+ * Video trascritti quando si avvia un intero canale: gli ultimi N caricamenti.
+ * Ogni video costa una trascrizione, quindi il numero è dichiarato all'utente.
+ */
+const CHANNEL_TRANSCRIBE_LIMIT = 10;
+
+/** Messaggio per un canale che il server non ha trovato. */
+function res404Message(serverMessage?: string): string {
+  if (serverMessage && !/non trovato/i.test(serverMessage)) return serverMessage;
+  return "Canale non trovato: controlla il link, per esempio https://www.youtube.com/@nomecanale.";
+}
+
 export default function Videos() {
   const pathname = usePathname();
   const router = useRouter();
@@ -40,6 +52,10 @@ export default function Videos() {
   const [progress, setProgress] = useState<TranscriptionProgressState | null>(null);
   const [selectedVideo, setSelectedVideo] = useState<any>(null);
   const serverFetchedRef = useRef(false);
+  // Il link ?channel= dall'estensione va messo in coda una sola volta: l'effetto
+  // sotto riparte a ogni cambio di stato e, finché l'URL non è ripulito, lo
+  // rileggerebbe avviando una seconda raccolta (e addebiti doppi).
+  const channelHandoffRef = useRef(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -57,7 +73,8 @@ export default function Videos() {
     // survives the login redirect; the URL is cleaned right after auth so the
     // request is never re-triggered on later visits to this page.
     const channelParam = new URLSearchParams(window.location.search).get("channel");
-    if (channelParam) {
+    if (channelParam && !channelHandoffRef.current) {
+      channelHandoffRef.current = true;
       try {
         localStorage.setItem(
           "resumari_pending_channel",
@@ -232,8 +249,18 @@ export default function Videos() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ channelUrl: pending.url }),
         })
-          .then((res) => res.json())
-          .then(async (data) => {
+          .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
+          .then(async ({ ok, data }) => {
+            if (!ok || !Array.isArray(data.videos) || data.videos.length === 0) {
+              // Prima il caso finiva in silenzio su "Nessuna trascrizione".
+              failed = true;
+              const msg = !ok
+                ? res404Message(data.message)
+                : "Il canale non ha video pubblici da trascrivere.";
+              setLoadingText(msg);
+              setProgress({ variant: "channel", phase: "error", error: msg });
+              return;
+            }
             if (data.error === "insufficient_credits") {
               // Limite del piano raggiunto prima di iniziare la raccolta.
               localStorage.removeItem("resumari_pending_channel");
@@ -245,13 +272,13 @@ export default function Videos() {
             }
             if (data.videos && data.videos.length > 0) {
               const channelVideos: any[] = [];
-              const total = Math.min(data.videos.length, 10);
+              const total = Math.min(data.videos.length, CHANNEL_TRANSCRIBE_LIMIT);
               setProgress({
                 variant: "channel",
                 phase: "transcribing",
                 current: 0,
                 total,
-                message: `Trascrizione 1 di ${total}...`,
+                message: `Trascrizione degli ultimi ${total} video di ${data.channelTitle || "questo canale"}: 1 di ${total}...`,
                 currentTitle: data.videos[0]?.title,
               });
 
@@ -277,7 +304,16 @@ export default function Videos() {
                       videoUrl: `https://youtube.com/watch?v=${video.videoId}`,
                     }),
                   });
-                  const videoData = await res.json();
+                  const videoData = await res.json().catch(() => ({}));
+
+                  if (res.status === 401) {
+                    // Sessione scaduta: inutile provare gli altri video.
+                    failed = true;
+                    const msg = "Sessione scaduta: accedi di nuovo e riavvia la trascrizione del canale.";
+                    setLoadingText(msg);
+                    setProgress({ variant: "channel", phase: "error", current: i, total, error: msg });
+                    break;
+                  }
 
                   if (videoData.error === "insufficient_credits") {
                     // Crediti finiti a metà raccolta: si ferma il ciclo sul video
@@ -328,15 +364,26 @@ export default function Videos() {
                 });
               }
 
-              setVideos(channelVideos);
+              // Si aggiungono alle trascrizioni già presenti invece di sostituirle.
+              setVideos((prev: any[]) => [
+                ...channelVideos,
+                ...prev.filter((v: any) => !channelVideos.some((c) => c.videoId === v.videoId)),
+              ]);
               localStorage.removeItem("resumari_pending_channel");
+              if (!failed && channelVideos.length === 0) {
+                // Nessun video con sottotitoli: lo si dice invece di mostrare la lista vuota.
+                failed = true;
+                const msg = `Nessuno degli ultimi ${total} video del canale ha i sottotitoli disponibili.`;
+                setLoadingText(msg);
+                setProgress({ variant: "channel", phase: "error", current: total, total, error: msg });
+              }
               if (!failed) {
                 setProgress({
                   variant: "channel",
                   phase: "done",
                   current: total,
                   total,
-                  message: "Trascrizione canale completata",
+                  message: `Trascritti ${channelVideos.length} degli ultimi ${total} video del canale`,
                 });
               }
             }

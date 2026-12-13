@@ -33,28 +33,39 @@ export function parseISODuration(iso: string): number {
 
 export type YouTubeChannelRef =
   | { type: 'handle'; value: string }
-  | { type: 'id'; value: string };
+  | { type: 'id'; value: string }
+  /** Nome utente legacy: `/user/nome`. */
+  | { type: 'user'; value: string }
+  /** URL personalizzato: `/c/nome`. */
+  | { type: 'custom'; value: string };
+
+function decodeSegment(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 
 /**
  * Estrae il riferimento al canale da un URL (`/@handle`, `/channel/ID`,
- * `/user/nome`, `/c/nome`).
+ * `/user/nome`, `/c/nome`) o da un handle scritto da solo (`@nome`).
+ *
+ * Gli handle possono contenere lettere accentate, numeri, `_`, `-` e `.`.
  */
 export function extractYouTubeChannelRef(url: string): YouTubeChannelRef | null {
   if (!url) return null;
-  const patterns = [
-    /youtube\.com\/@([a-zA-Z0-9_-]+)/,
-    /youtube\.com\/channel\/([a-zA-Z0-9_-]+)/,
-    /youtube\.com\/user\/([a-zA-Z0-9_-]+)/,
-    /youtube\.com\/c\/([a-zA-Z0-9_-]+)/,
+  const value = url.trim();
+  const patterns: [RegExp, YouTubeChannelRef['type']][] = [
+    [/youtube\.com\/@([^/?#\s]+)/i, 'handle'],
+    [/youtube\.com\/channel\/([a-zA-Z0-9_-]+)/i, 'id'],
+    [/youtube\.com\/user\/([^/?#\s]+)/i, 'user'],
+    [/youtube\.com\/c\/([^/?#\s]+)/i, 'custom'],
+    [/^@([^/?#\s]+)$/, 'handle'],
   ];
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) {
-      return {
-        type: pattern.source.includes('@') ? 'handle' : 'id',
-        value: match[1],
-      };
-    }
+  for (const [pattern, type] of patterns) {
+    const match = value.match(pattern);
+    if (match) return { type, value: decodeSegment(match[1]) } as YouTubeChannelRef;
   }
   return null;
 }

@@ -7,26 +7,14 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { DollarSign, TrendingUp, Award } from "lucide-react";
 
+import { CREATOR_SHARE, DEFAULT_MONETIZED_RATE, NICHE_CPM, estimateEarnings, formatUsd } from "@/lib/tools/earnings";
+
 const niches: Record<string, { min: number; max: number; label: string }> = {
-  entertainment: { min: 0.5, max: 2, label: "Intrattenimento" },
-  education: { min: 2, max: 6, label: "Educazione" },
-  tech: { min: 3, max: 8, label: "Tecnologia" },
-  music: { min: 0.3, max: 1, label: "Musica" },
-  gaming: { min: 0.5, max: 2, label: "Gaming" },
-  news: { min: 1, max: 4, label: "Notizie e Politica" },
-  lifestyle: { min: 1, max: 5, label: "Stile di Vita" },
-  finance: { min: 5, max: 15, label: "Finanza e Business" },
+  ...NICHE_CPM,
   custom: { min: 0, max: 0, label: "Personalizzato" },
 };
 
-function formatCurrency(n: number): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(n);
-}
+const formatCurrency = formatUsd;
 
 export default function EarningsCalculatorPage() {
   const [views, setViews] = useState("10000");
@@ -34,19 +22,15 @@ export default function EarningsCalculatorPage() {
   const [customCpm, setCustomCpm] = useState("5");
   const [videoCount, setVideoCount] = useState("1");
 
-  const result = useMemo(() => {
-    const v = parseInt(views) || 0;
-    const vc = parseInt(videoCount) || 1;
-    const cpm = niche === "custom" ? parseFloat(customCpm) || 0 : (niches[niche].min + niches[niche].max) / 2;
-    const perVideo = (v / 1000) * cpm;
-    const total = perVideo * vc;
-
-    // Stima mensile: stessi views × numero video × 4 settimane.
-    const monthlyV = v * vc * 4;
-    const monthlyEarnings = (monthlyV / 1000) * cpm;
-
-    return { cpm, perVideo, total, monthlyEarnings };
-  }, [views, niche, customCpm, videoCount]);
+  const result = useMemo(
+    () =>
+      estimateEarnings({
+        views: parseInt(views) || 0,
+        videos: parseInt(videoCount) || 1,
+        cpm: niche === "custom" ? parseFloat(customCpm) || 0 : (niches[niche].min + niches[niche].max) / 2,
+      }),
+    [views, niche, customCpm, videoCount],
+  );
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 bg-[radial-gradient(#e5e7eb_0.5px,transparent_0.5px)] dark:bg-[radial-gradient(#27272a_0.5px,transparent_0.5px)] bg-[length:24px_24px]">
@@ -137,7 +121,7 @@ export default function EarningsCalculatorPage() {
                 {formatCurrency(result.perVideo)}
               </p>
               <p className="text-xs text-gray-400 dark:text-zinc-500 mt-1">
-                CPM: ${result.cpm.toFixed(2)}
+                RPM stimato: {formatCurrency(result.rpm)} ogni 1.000 visualizzazioni
               </p>
             </div>
             <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 p-5 text-center">
@@ -155,7 +139,7 @@ export default function EarningsCalculatorPage() {
                 Mensile Stimato
               </p>
               <p className="text-2xl font-black text-gray-900 dark:text-zinc-100">
-                {formatCurrency(result.monthlyEarnings)}
+                {formatCurrency(result.monthly)}
               </p>
             </div>
           </div>
@@ -173,8 +157,14 @@ export default function EarningsCalculatorPage() {
                 × {videoCount} video × 4 settimane.
               </li>
               <li>
-                Il CPM è una media di nicchia: il valore reale varia per stagione,
-                pubblico e formato annunci.
+                <strong className="text-gray-700 dark:text-zinc-300">Guadagno del creator</strong> = CPM
+                della nicchia × {Math.round(CREATOR_SHARE * 100)}% (la quota che YouTube riconosce al
+                creator) × {Math.round(DEFAULT_MONETIZED_RATE * 100)}% (visualizzazioni che mostrano
+                annunci, in media). Il CPM è quanto pagano gli inserzionisti, non quanto incassi tu.
+              </li>
+              <li>
+                Il CPM è una media di nicchia: il valore reale varia per paese del pubblico,
+                stagione e formato degli annunci. Gli Shorts hanno un modello di guadagno diverso.
               </li>
               <li>
                 Per entrare nello YouTube Partner Program servono 1.000 iscritti + 4.000 ore

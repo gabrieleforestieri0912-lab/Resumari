@@ -7,42 +7,7 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Tag, Copy, Check, Sparkles, X } from "lucide-react";
 
-const TAG_LIMIT = 500;
-
-const tagSuggestions: Record<string, string[]> = {
-  tech: ["tecnologia", "gadget", "recensione", "unboxing", "recensione tech", "ultima tecnologia", "smartphone", "laptop", "AI", "software"],
-  gaming: ["gaming", "gameplay", "walkthrough", "gameplay italiano", "fps", "rpg", "multigiocatore", "twitch", "esports", "community gaming"],
-  music: ["musica", "canzone", "testo", "video musicale ufficiale", "nuova uscita", "album", "esibizione dal vivo", "cover", "remix", "dietro le quinte"],
-  education: ["educazione", "apprendimento", "tutorial", "come fare", "fai da te", "consigli studio", "formazione online", "abilità", "conoscenza", "accademico"],
-  lifestyle: ["stile di vita", "vlog", "routine quotidiana", "fitness", "salute", "viaggi", "cibo", "moda", "benessere", "motivazione"],
-  entertainment: ["intrattenimento", "commedia", "divertente", "reazione", "sfida", "scherzo", "tendenze", "virale", "compilation", "prova a non ridere"],
-};
-
-function generateTags(topic: string, niche: string): string[] {
-  const words = topic.toLowerCase().split(/\s+/).filter(Boolean);
-  const base = tagSuggestions[niche] || tagSuggestions.entertainment;
-
-  // Candidati in ordine di rilevanza: prima il topic, poi combinazioni,
-  // poi suggerimenti di nicchia. Ci fermiamo a 500 caratteri (limite YouTube).
-  const candidates = new Set<string>();
-  candidates.add(topic.toLowerCase());
-  words.forEach((w) => candidates.add(w));
-  words.forEach((w) => base.forEach((b) => {
-    if (b !== w) candidates.add(`${w} ${b}`);
-  }));
-  candidates.add(`${topic.toLowerCase()} youtube`);
-  base.forEach((b) => candidates.add(b));
-
-  const picked: string[] = [];
-  let length = 0;
-  for (const c of candidates) {
-    const add = (picked.length > 0 ? 2 : 0) + c.length;
-    if (length + add > TAG_LIMIT) continue;
-    picked.push(c);
-    length += add;
-  }
-  return picked;
-}
+import { generateTags, tagsLength, TAG_CHAR_LIMIT as TAG_LIMIT } from "@/lib/tools/tags";
 
 export default function TagGeneratorPage() {
   const [topic, setTopic] = useState("");
@@ -51,7 +16,8 @@ export default function TagGeneratorPage() {
   const [copied, setCopied] = useState(false);
 
   const tagsString = useMemo(() => tags.join(", "), [tags]);
-  const remaining = TAG_LIMIT - tagsString.length;
+  const used = useMemo(() => tagsLength(tags), [tags]);
+  const remaining = TAG_LIMIT - used;
 
   const handleGenerate = () => {
     if (!topic.trim()) return;
@@ -184,7 +150,7 @@ export default function TagGeneratorPage() {
                   }`}
                   style={{
                     width: `${Math.min(
-                      (tagsString.length / TAG_LIMIT) * 100,
+                      (used / TAG_LIMIT) * 100,
                       100
                     )}%`,
                   }}

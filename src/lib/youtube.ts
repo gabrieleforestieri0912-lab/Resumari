@@ -290,15 +290,49 @@ export async function getVideoDetails(videoId: string): Promise<VideoDetails | n
 /**
  * Risolve un handle/canale in channelId. Accetta URL completi o handle grezzi.
  */
+/** Id del canale che corrisponde esattamente al parametro (`forHandle=@nome`, `forUsername=nome`). */
+async function channelIdFor(param: string, apiKey: string): Promise<string | null> {
+  try {
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/channels?part=id&${param}&key=${apiKey}`);
+    const data = await res.json();
+    return data?.items?.[0]?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Id di un canale da URL o handle.
+ *
+ * Gli handle si cercano per corrispondenza esatta (`forHandle`, 1 unità di
+ * quota). Prima si usava la ricerca testuale (`search`, 100 unità) e il primo
+ * risultato: poteva non trovare il canale (`@Tiracconto-Hub`) o restituirne
+ * un altro. La ricerca resta solo come ultima risorsa per gli URL `/c/nome`,
+ * che l'API non sa risolvere direttamente.
+ */
 export async function resolveChannelId(channelUrlOrHandle: string): Promise<string | null> {
   const apiKey = getYouTubeApiKey();
   if (!apiKey || !channelUrlOrHandle) return null;
-  const ref = extractYouTubeChannelRef(channelUrlOrHandle);
-  if (ref?.type === "id") return ref.value;
-  const query = ref?.type === "handle" ? ref.value : channelUrlOrHandle.replace(/^@/, "");
+  const ref = extractYouTubeChannelRef(channelUrlOrHandle) ?? {
+    type: "handle" as const,
+    value: channelUrlOrHandle.trim().replace(/^@/, ""),
+  };
+  if (!ref.value) return null;
+  if (ref.type === "id") return ref.value;
+
+  const handle = `forHandle=${encodeURIComponent(`@${ref.value}`)}`;
+  if (ref.type === "handle") return channelIdFor(handle, apiKey);
+  if (ref.type === "user") {
+    return (await channelIdFor(`forUsername=${encodeURIComponent(ref.value)}`, apiKey)) || channelIdFor(handle, apiKey);
+  }
+
+  // URL personalizzato /c/nome: spesso coincide con l'handle.
+  const byHandle = await channelIdFor(handle, apiKey);
+  if (byHandle) return byHandle;
   try {
-    const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(query)}&key=${apiKey}&maxResults=1`;
-    const res = await fetch(searchUrl);
+    const res = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(ref.value)}&key=${apiKey}&maxResults=1`,
+    );
     const data = await res.json();
     return data?.items?.[0]?.id?.channelId || null;
   } catch {

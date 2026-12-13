@@ -7,79 +7,9 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { FileText, Copy, Check, ArrowRightLeft } from "lucide-react";
 
-type Format = "srt" | "vtt" | "txt";
+import { convertSubtitles, type SubtitleFormat } from "@/lib/tools/subtitles";
 
-function parseTime(time: string): number {
-  const parts = time.replace(",", ".").split(/[:.]/);
-  if (parts.length === 4) {
-    return +parts[0] * 3600 + +parts[1] * 60 + +parts[2] + +parts[3] / 1000;
-  }
-  if (parts.length === 3) {
-    return +parts[0] * 60 + +parts[1] + +parts[2] / 1000;
-  }
-  return 0;
-}
-
-function formatTimeSRT(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const ms = Math.floor((seconds % 1) * 1000);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
-}
-
-function formatTimeVTT(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const ms = Math.floor((seconds % 1) * 1000);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
-}
-
-function srtToVtt(srt: string): string {
-  let vtt = "WEBVTT\n\n";
-  vtt += srt.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-  return vtt;
-}
-
-function vttToSrt(vtt: string): string {
-  // VTT cue identifiers (when present) are arbitrary: SRT requires
-  // sequential numbering, so strip them per block and re-number 1..n.
-  const body = vtt
-    .replace(/^WEBVTT.*\n/i, "")
-    .replace(/(\d{2}:\d{2}:\d{2})\.(\d{3})/g, "$1,$2")
-    .trim();
-  const blocks = body.split(/\n\s*\n/).filter(Boolean);
-  return blocks
-    .map((b, i) => {
-      const lines = b.split("\n").filter((l) => !/^\s*\d+\s*$/.test(l));
-      return `${i + 1}\n${lines.join("\n")}`;
-    })
-    .join("\n\n");
-}
-
-function srtToTxt(srt: string): string {
-  return srt
-    .replace(/\d+\s*\n/g, "")
-    .replace(/\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,\.]\d{3}\s*/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-function vttToTxt(vtt: string): string {
-  return vtt
-    .replace(/^WEBVTT.*\n/i, "")
-    .replace(/\d{2}:\d{2}:\d{2}\.\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}\.\d{3}\s*/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
-const converters: Record<string, (input: string) => string> = {
-  "srt-vtt": srtToVtt,
-  "srt-txt": srtToTxt,
-  "vtt-srt": vttToSrt,
-  "vtt-txt": vttToTxt,
-};
+type Format = SubtitleFormat;
 
 export default function SubtitleConverterPage() {
   const [input, setInput] = useState("");
@@ -87,26 +17,26 @@ export default function SubtitleConverterPage() {
   const [to, setTo] = useState<Format>("vtt");
   const [output, setOutput] = useState("");
   const [copied, setCopied] = useState(false);
+  const [note, setNote] = useState("");
 
   const convert = useCallback(() => {
     if (!input.trim()) return;
-    const key = `${from}-${to}`;
-    if (from === to) {
+    if (from === to || from === "txt") {
+      // Il testo normale non ha tempi: non c'è niente da convertire (un
+      // avviso sotto lo spiega).
       setOutput(input);
+      setNote("");
       return;
     }
-    if (from === "txt") {
-      // Plain text carries no timing info: nothing to convert, so the
-      // content is copied through unchanged (a hint below explains it).
-      setOutput(input);
-      return;
-    }
-    const fn = converters[key];
-    if (fn) {
-      setOutput(fn(input));
-    } else {
-      setOutput(input);
-    }
+    const result = convertSubtitles(input, to);
+    setOutput(result.output);
+    setNote(
+      result.cues === 0
+        ? "Nessuna didascalia riconosciuta: controlla che ogni blocco abbia la riga dei tempi (00:00:01,000 --> 00:00:04,000)."
+        : result.skipped > 0
+          ? `${result.cues} didascalie convertite, ${result.skipped} blocchi saltati perché senza tempi validi.`
+          : `${result.cues} didascalie convertite.`,
+    );
   }, [input, from, to]);
 
   const handleCopy = async () => {
@@ -206,6 +136,11 @@ export default function SubtitleConverterPage() {
               <p className="text-xs text-gray-400 dark:text-zinc-500 font-medium mb-2">
                 Il testo semplice non contiene timestamp: il contenuto verrà
                 copiato invariato. Incolla SRT o VTT per una conversione reale.
+              </p>
+            )}
+            {note && (
+              <p role="status" className="text-xs text-gray-500 dark:text-zinc-400 font-medium mb-2">
+                {note}
               </p>
             )}
             <button

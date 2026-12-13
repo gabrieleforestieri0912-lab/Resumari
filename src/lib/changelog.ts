@@ -77,6 +77,22 @@ export const RELEASES: Release[] = [
         text: 'Il login con Google tramite Supabase verifica l’account prima di aprire la sessione',
       },
       {
+        kind: 'corretto',
+        text: 'Strumenti gratuiti: il convertitore di sottotitoli legge i VTT di YouTube e conserva i numeri, il Transcript Cleaner non rompe più cifre, indirizzi web e paragrafi, il validatore accetta i VTT senza ore',
+      },
+      {
+        kind: 'corretto',
+        text: 'Il calcolatore guadagni stima ciò che arriva al creator (RPM) invece del CPM pagato dagli inserzionisti, che lo raddoppiava',
+      },
+      {
+        kind: 'migliorato',
+        text: 'Generatore di tag senza articoli e combinazioni inutili, show notes che conservano i timestamp, capitoli controllati anche sui 10 secondi minimi',
+      },
+      {
+        kind: 'corretto',
+        text: 'Trascrizione di un canale: il canale si trova dal suo @handle esatto, parte una sola volta, dice quali video trascrive e mostra un errore chiaro se il canale non esiste',
+      },
+      {
         kind: 'rimosso',
         text: 'Le trascrizioni con tempi stimati: senza tempi reali il video risulta senza trascrizione, invece di mostrare timestamp sbagliati',
       },

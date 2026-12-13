@@ -7,149 +7,7 @@ import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
 import { Mic, Copy, Check, FileText } from "lucide-react";
 
-type Template = "minimal" | "detailed" | "seo";
-
-const STOPWORDS = new Set(
-  (
-    "il lo la le li i gli un una uno uno di a da in con su per tra fra il come che " +
-    "che non è e di la un per con non una your this that with from are was were " +
-    "the and for you we they our his her their have has had will can di che la il " +
-    "un una ma poi anche più come quando perché quale chi cosa dove quale sono " +
-    "siamo state stato fatto fare detti detto tutto ogni loro noi voi loro " +
-    "questo questa quello quella esso essa ciò cui cui cui quale"
-  ).split(/\s+/)
-);
-
-function cleanLine(line: string): string {
-  return line
-    .replace(/^[\d:.,\s\-–—]+/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Detects a leading timestamp (0:00, 1:23, 1:23:45) and returns it plus the
-// remaining text. Used so real transcript timestamps survive into the output.
-function splitTimestamp(line: string): { ts: string | null; text: string } {
-  const m = line.match(/^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—:.\s]*(.*)$/);
-  if (m) return { ts: m[1], text: cleanLine(m[2]) };
-  return { ts: null, text: cleanLine(line) };
-}
-
-function getLines(transcript: string): string[] {
-  return transcript
-    .split(/\r?\n/)
-    .map((l) => cleanLine(l))
-    .filter((l) => l.length > 2);
-}
-
-function topKeywords(transcript: string, limit: number): string[] {
-  const freq = new Map<string, number>();
-  for (const word of transcript.toLowerCase().match(/[a-zà-øA-ZÀ-Þ]{3,}/g) || []) {
-    if (STOPWORDS.has(word)) continue;
-    freq.set(word, (freq.get(word) || 0) + 1);
-  }
-  return Array.from(freq.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([w]) => w);
-}
-
-function generateMinimal(transcript: string): string {
-  const lines = getLines(transcript);
-  const title = lines[0] || "Titolo Episodio";
-  const topics = lines
-    .slice(1, 6)
-    .map((l) => `- ${l}`)
-    .join("\n");
-
-  return `## Riepilogo Episodio
-
-${title}
-
-## Argomenti Principali
-
-${topics || "- Nessun argomento rilevato nella trascrizione"}
-
-## Citazione in Evidenza
-
-> "${lines[0] || "Inserisci una trascrizione per estrarre una citazione."}"
-`;
-}
-
-function generateDetailed(transcript: string): string {
-  const lines = getLines(transcript);
-  const title = lines[0] || "Titolo Episodio";
-  const highlights = lines
-    .slice(1, 9)
-    .map((l, i) => `${i + 1}. ${l}`)
-    .join("\n");
-
-  return `## Panoramica Episodio
-
-${title}
-
-## Momenti Salienti
-
-${highlights || "1. Nessun momento rilevato nella trascrizione"}
-
-## Punti Chiave
-
-${lines
-  .slice(0, 5)
-  .map((l) => `- ${l}`)
-  .join("\n")}
-
-## Trascrizione Pulita
-
-${lines.map((l) => `- ${l}`).join("\n")}
-`;
-}
-
-function generateSEO(transcript: string): string {
-  const lines = getLines(transcript);
-  const firstLine = lines[0] || "";
-  const title = firstLine.slice(0, 80) || "Titolo Episodio";
-  const keywords = topKeywords(transcript, 8);
-  const learn = lines.slice(1, 7).map((l) => `- ${l}`).join("\n");
-
-  // Keep real transcript timestamps when present, otherwise omit the section
-  // instead of fabricating fake ones.
-  const tsLines = getLines(transcript)
-    .map(splitTimestamp)
-    .filter((s) => s.ts);
-  const timestampsSection = tsLines.length
-    ? tsLines.map((s) => `- ${s.ts} ${s.text}`).join("\n")
-    : "- (nessun timestamp rilevato nella trascrizione)";
-
-  return `# ${title}
-
-## Note dello Show
-
-${firstLine || "Incolla la trascrizione per generare le note."}
-
-## Cosa Imparerai
-
-${learn || "- Nessun punto rilevato"}
-
-## Timestamp
-
-${timestampsSection}
-
-## Parole Chiave
-
-${keywords.length ? keywords.join(", ") : "nessuna parola chiave rilevata"}
-
-## Trascrizione Completa
-
-${lines.map((l) => `- ${l}`).join("\n")}
-`;
-}
-
-const generators: Record<Template, (t: string) => string> = {
-  minimal: generateMinimal,
-  detailed: generateDetailed,
-  seo: generateSEO,
-};
+import { generateShowNotes, type ShowNotesTemplate as Template } from "@/lib/tools/show-notes";
 
 export default function ShowNotesPage() {
   const [transcript, setTranscript] = useState("");
@@ -157,7 +15,7 @@ export default function ShowNotesPage() {
   const [copied, setCopied] = useState(false);
 
   const output = useMemo(
-    () => (transcript.trim() ? generators[template](transcript) : ""),
+    () => generateShowNotes(transcript, template),
     [transcript, template]
   );
 
