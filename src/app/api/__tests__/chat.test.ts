@@ -119,6 +119,37 @@ describe('POST /api/ai/chat', () => {
     expect(messages[0].content).toContain('Metodo di studio (@metodo')
   })
 
+  it('modello locale (?mode=prepare): restituisce i messaggi senza chiamare l’AI né consumare crediti', async () => {
+    // Anche con i crediti finiti: il modello locale gira sul computer dell'utente.
+    creditsMocks.hasEnoughCredits.mockReturnValue(false)
+    const req = new Request('http://localhost/api/ai/chat?mode=prepare', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'Riassumi', effort: 'rapido', history: [{ role: 'user', content: 'ciao' }] }),
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.messages.map((m: any) => m.role)).toEqual(['system', 'user', 'user'])
+    expect(body.messages[0].content).toContain('Rispondi in modo conciso')
+    expect(aiMocks.generateChatCompletion).not.toHaveBeenCalled()
+    expect(aiMocks.streamChatCompletion).not.toHaveBeenCalled()
+    expect(creditsMocks.deductCredits).not.toHaveBeenCalled()
+  })
+
+  it('l’impegno scelto arriva al modello come reasoning_effort', async () => {
+    const res = await POST(mockPostRequest({ message: 'Analizza a fondo', effort: 'approfondito' }))
+    expect(res.status).toBe(200)
+    const [messages, , options] = aiMocks.generateChatCompletion.mock.calls[0]
+    expect(options).toEqual({ reasoningEffort: 'high' })
+    expect(messages[0].content).toContain('Rispondi in modo approfondito')
+  })
+
+  it('impegno non valido → bilanciato', async () => {
+    await POST(mockPostRequest({ message: 'ciao', effort: 'turbo' }))
+    expect(aiMocks.generateChatCompletion.mock.calls[0][2]).toEqual({ reasoningEffort: 'medium' })
+  })
+
   it('invia al modello i messaggi precedenti, tra il prompt di sistema e la domanda', async () => {
     const res = await POST(mockPostRequest({
       message: 'Spiegami meglio il secondo punto',

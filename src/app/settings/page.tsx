@@ -10,6 +10,7 @@ import { getCreditsUsage, isPaidPlan } from "@/lib/plans";
 import Image from "next/image";
 import { useTheme } from "next-themes";
 import YouTubeAccountSection from "@/components/settings/YouTubeAccountSection";
+import AiModelSection from "@/components/settings/AiModelSection";
 import {
   ArrowLeft,
   Home,
@@ -665,6 +666,14 @@ export default function Settings() {
           transition={{ delay: 0.095 }}
         >
           <YouTubeAccountSection />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.097 }}
+        >
+          <AiModelSection />
         </motion.div>
 
         <motion.div

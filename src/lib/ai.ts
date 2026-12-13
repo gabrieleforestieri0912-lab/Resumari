@@ -118,9 +118,15 @@ export function aiErrorMessage(
   return fallback;
 }
 
+export type CompletionOptions = {
+  /** `reasoning_effort` dei modelli compatibili con OpenAI (impegno scelto in chat). */
+  reasoningEffort?: 'low' | 'medium' | 'high';
+};
+
 export async function generateChatCompletion(
   messages: ChatMessage[],
   model: string = DEFAULT_AI_MODEL,
+  options: CompletionOptions = {},
 ) {
   try {
     const validatedModel = validateModelPrefix(model);
@@ -128,6 +134,7 @@ export async function generateChatCompletion(
       model: validatedModel,
       messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
       temperature: 0.7,
+      ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
     });
     return response.choices[0]?.message?.content ?? '';
   } catch (error) {
@@ -145,6 +152,7 @@ export async function generateChatCompletion(
 export async function* streamChatCompletion(
   messages: ChatMessage[],
   model: string = DEFAULT_AI_MODEL,
+  options: CompletionOptions = {},
 ): AsyncGenerator<string> {
   const validatedModel = validateModelPrefix(model);
   const stream = await getXkiro().chat.completions.create({
@@ -152,6 +160,7 @@ export async function* streamChatCompletion(
     messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
     temperature: 0.7,
     stream: true,
+    ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
   });
 
   for await (const chunk of stream) {

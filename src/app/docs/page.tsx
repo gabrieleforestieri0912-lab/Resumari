@@ -25,6 +25,7 @@ const SECTIONS: TocItem[] = [
   { id: "primi-passi", title: "Primi passi" },
   { id: "trascrivere", title: "Trascrivere un video" },
   { id: "domande", title: "Fare domande al video" },
+  { id: "modello-locale", title: "Modello sul tuo computer" },
   { id: "documenti", title: "PDF e file di testo" },
   { id: "canali", title: "Canali e playlist" },
   { id: "libreria", title: "Libreria ed esportazione" },
@@ -287,6 +288,26 @@ export default function DocsPage() {
               Le risposte arrivano mentre vengono scritte e usano markdown: elenchi, tabelle,
               citazioni e blocchi di codice.
             </P>
+            <H3>Strumenti rapidi</H3>
+            <P>
+              Sopra il campo di testo trovi una fila di scorciatoie: Trascrivi, Riassunto, Punti chiave,
+              Capitoli, Citazioni, Spiega semplice, Quiz, Flashcard, Cose da fare, Post social e In
+              inglese. Ognuna scrive per te una richiesta pronta, che puoi modificare prima di inviarla.
+            </P>
+            <H3>Impegno dell’AI</H3>
+            <P>
+              Il menu con l’indicatore accanto a “Nuova chat” sceglie quanto lavoro fa l’AI:{" "}
+              <strong className="font-medium">Rapido</strong> per risposte brevi,{" "}
+              <strong className="font-medium">Bilanciato</strong> per l’uso di tutti i giorni,{" "}
+              <strong className="font-medium">Approfondito</strong> per analisi complete. Con più impegno
+              l’AI legge più trascrizione e ragiona più a lungo, quindi risponde più lentamente; il costo
+              in crediti non cambia.
+            </P>
+            <H3>Crediti</H3>
+            <P>
+              Sotto il campo di testo una barra mostra quanti crediti del mese hai usato. Diventa gialla
+              oltre l’80% e rossa quando sono finiti, con il link per aggiornare il piano.
+            </P>
             <H3>Timestamp verificati</H3>
             <P>
               Quando una risposta cita un passaggio, accanto compare un timestamp rosso con
@@ -307,6 +328,35 @@ export default function DocsPage() {
               Le conversazioni restano salvate nella barra laterale della chat. Eliminare una
               conversazione cancella anche tutti i suoi messaggi e non si può annullare.
             </P>
+          </Section>
+
+          {/* ---------------------------------------------------------- */}
+          <Section id="modello-locale" title="Modello AI sul tuo computer">
+            <P>
+              Invece del modello di Resumari puoi usare un modello che gira sul tuo computer, con{" "}
+              <strong className="font-medium">Ollama</strong>, <strong className="font-medium">LM Studio</strong>{" "}
+              o un altro server compatibile con le API di OpenAI. Le risposte del modello locale non
+              consumano crediti.
+            </P>
+            <List ordered>
+              <li>
+                Avvia il server sul tuo computer permettendo le richieste da Resumari. Con Ollama:{" "}
+                <C>{`OLLAMA_ORIGINS=${APP_URL} ollama serve`}</C>. Con LM Studio: avvia il server dalla
+                scheda Developer e attiva “Enable CORS”.
+              </li>
+              <li>
+                In <A href="/settings#modello-ai">Impostazioni</A>, sezione Modello AI, scegli “Modello
+                locale”, l’indirizzo (Ollama: <C>http://localhost:11434/v1</C>, LM Studio:{" "}
+                <C>http://localhost:1234/v1</C>) e premi “Prova connessione” per vedere i modelli
+                installati.
+              </li>
+              <li>Scegli il modello e salva. Nella chat il menu del modello mostrerà “Locale: nome”.</li>
+            </List>
+            <Note>
+              Resumari prepara la trascrizione e le istruzioni, poi il tuo browser le invia direttamente
+              al modello sul tuo computer: la risposta non passa dai nostri server. Indirizzo, nome del
+              modello ed eventuale chiave restano salvati solo nel browser.
+            </Note>
           </Section>
 
           {/* ---------------------------------------------------------- */}

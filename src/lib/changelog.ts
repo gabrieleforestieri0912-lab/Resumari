@@ -50,6 +50,18 @@ export const RELEASES: Release[] = [
       },
       {
         kind: 'nuovo',
+        text: 'Nella chat: 11 strumenti rapidi sopra il campo di testo (punti chiave, capitoli, citazioni, quiz, flashcard e altri), la scelta dell’impegno dell’AI e la barra dei crediti usati nel mese',
+      },
+      {
+        kind: 'nuovo',
+        text: 'Puoi usare un modello AI sul tuo computer (Ollama, LM Studio): si configura nelle Impostazioni e le sue risposte non consumano crediti',
+      },
+      {
+        kind: 'migliorato',
+        text: 'Lo sfondo della home mostra episodi di podcast e interviste in inglese su crescita personale, disciplina e motivazione',
+      },
+      {
+        kind: 'nuovo',
         text: 'La chat ricorda i messaggi precedenti, quindi puoi chiedere “spiegami meglio il secondo punto”',
       },
       {

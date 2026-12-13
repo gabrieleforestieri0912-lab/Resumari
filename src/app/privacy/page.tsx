@@ -120,7 +120,9 @@ export default function PrivacyPolicy() {
                 Stripe (pagamenti), xKiro e Groq (elaborazione AI di testi e audio), Resend (email),
                 Vercel (hosting e, solo con il tuo consenso, misurazione anonima di visite e prestazioni)
                 e Google (accesso con Google e, se lo colleghi, lettura dei tuoi canali YouTube), che
-                operano sotto le rispettive politiche di privacy.
+                operano sotto le rispettive politiche di privacy. Se scegli un modello AI locale, la trascrizione e le tue domande
+                vengono inviate dal tuo browser direttamente al server sul tuo computer, senza passare
+                dai fornitori AI di Resumari.
               </li>
               <li>
                 <strong>Obblighi legali:</strong> quando richiesto dalla legge o
@@ -168,8 +170,9 @@ export default function PrivacyPolicy() {
             <ul className="list-disc pl-6 space-y-2">
               <li>
                 <strong>Tecnici, sempre attivi:</strong> il token di accesso, il tema, la lingua, le
-                preferenze di esportazione, le conversazioni salvate sul dispositivo e la tua scelta sui
-                cookie restano nell&apos;archiviazione locale del browser. L&apos;accesso con Google
+                preferenze di esportazione e dell&apos;AI (impegno ed eventuale modello locale, con la
+                sua chiave), le conversazioni salvate sul dispositivo e la tua scelta sui cookie restano
+                nell&apos;archiviazione locale del browser. L&apos;accesso con Google
                 usa i cookie di sessione di NextAuth, e il collegamento dell&apos;account YouTube usa
                 un cookie tecnico di 10 minuti per verificare che a completarlo sia chi lo ha avviato.
                 Servono al funzionamento del sito e non richiedono consenso.

@@ -13,6 +13,10 @@ import { clearSession, useSessionRestored } from "@/lib/session";
 import { alignTimestampsInMarkdown, transcriptsForMessages, type TimedSegment } from "@/lib/timestamps";
 import { toChatHistory } from "@/lib/chat-history";
 import { readSseStream } from "@/lib/sse";
+import { isLocalModelReady } from "@/lib/ai-preferences";
+import { streamLocalChat, LocalModelError } from "@/lib/local-model";
+import { useAiPreferences } from "@/components/chat/useAiPreferences";
+import { AiPreferencePickers, ChatToolChips, CreditsMeter } from "@/components/chat/ChatInputControls";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ChatSidebar from "@/components/chat/ChatSidebar";
 import MediaPanel from "@/components/chat/MediaPanel";
@@ -39,8 +43,6 @@ import {
   X,
   ChevronDown,
   Home,
-  FileAudio,
-  Wand2,
   PanelLeftClose,
   LayoutDashboard,
   Video,
@@ -240,6 +242,16 @@ function ChatContent() {
    * video, anche quando la chat ne contiene più di uno.
    */
   const messageTranscripts = useMemo(() => transcriptsForMessages(messages), [messages]);
+
+  // Impegno dell'AI e modello (Resumari o locale), condivisi con le Impostazioni.
+  const [aiPrefs, setAiPrefs] = useAiPreferences();
+  const usingLocalModel = isLocalModelReady(aiPrefs);
+  // La coda dei messaggi chiama processAIResponse da un effetto: il ref
+  // garantisce che usi sempre le preferenze correnti.
+  const aiPrefsRef = useRef(aiPrefs);
+  useEffect(() => {
+    aiPrefsRef.current = aiPrefs;
+  }, [aiPrefs]);
   const [input, setInput] = useState("");
   const [attachedImage, setAttachedImage] = useState<File | null>(null);
   const [attachedImagePreview, setAttachedImagePreview] = useState<string | null>(null);
@@ -959,8 +971,12 @@ function ChatContent() {
         ? `Video YouTube attivo (ID: ${currentVideoId}). L'utente sta lavorando su questo video.`
         : currentFileContext || "Nessun file o video caricato";
 
+      const prefs = aiPrefsRef.current;
+      const useLocal = isLocalModelReady(prefs);
+
       const requestBody = image ? new FormData() : null;
       if (requestBody) {
+        requestBody.append("effort", prefs.effort);
         requestBody.append("message", userMsgText);
         requestBody.append("context", context);
         requestBody.append("videoId", videoId || currentVideoId || "");
@@ -970,12 +986,14 @@ function ChatContent() {
         requestBody.append("history", JSON.stringify(history || []));
       }
 
-      const response = await fetch(`${API_BASE}/chat`, {
+      // Con il modello locale il server prepara solo il contesto: la risposta la
+      // genera il computer dell'utente, raggiunto direttamente dal browser.
+      const response = await fetch(useLocal ? `${API_BASE}/chat?mode=prepare` : `${API_BASE}/chat`, {
         method: "POST",
         headers: {
           // Lo streaming SSE è il regime normale: i token arrivano via via e la
           // risposta viene mostrata mentre il modello la scrive.
-          Accept: "text/event-stream",
+          Accept: useLocal ? "application/json" : "text/event-stream",
           ...(requestBody ? {} : { "Content-Type": "application/json" }),
           ...(token && { Authorization: `Bearer ${token}` }),
         },
@@ -986,6 +1004,7 @@ function ChatContent() {
           documentContext: currentFileContext,
           transcript,
           history: history || [],
+          effort: prefs.effort,
         }),
         signal,
       });
@@ -1040,7 +1059,26 @@ function ChatContent() {
         );
       };
 
-      await readSseStream(response, ({ event, data }) => {
+      if (useLocal) {
+        const prepared = await response.json();
+        if (prepared?.videoId) videoFromStream = String(prepared.videoId);
+        try {
+          for await (const delta of streamLocalChat(prefs.local, prepared?.messages || [], { effort: prefs.effort, signal })) {
+            fullText += delta;
+            const now = Date.now();
+            if (now - lastPaint >= 50) {
+              lastPaint = now;
+              paint(stripEmoji(fullText));
+            }
+          }
+        } catch (localError) {
+          if ((localError as Error)?.name === "AbortError") throw localError;
+          streamError =
+            localError instanceof LocalModelError
+              ? localError.message
+              : "Il modello locale ha interrotto la risposta. Riprova.";
+        }
+      } else await readSseStream(response, ({ event, data }) => {
         const payload = (data ?? {}) as Record<string, unknown>;
         if (event === "delta") {
           fullText += String(payload.text || "");
@@ -2350,22 +2388,7 @@ function ChatContent() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setInput("Trascrivi questo video")}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-transparent border border-gray-200 dark:border-zinc-700 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950 transition-all text-xs font-bold shadow-sm"
-                    title="Trascrivi"
-                  >
-                    <FileAudio size={14} />
-                    Trascrivi
-                  </button>
-                  <button
-                    onClick={() => setInput("Crea un riassunto")}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-transparent border border-gray-200 dark:border-zinc-700 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950 transition-all text-xs font-bold shadow-sm"
-                    title="Crea riassunto"
-                  >
-                    <Wand2 size={14} />
-                    Riassunto
-                  </button>
+                  <AiPreferencePickers prefs={aiPrefs} onChange={setAiPrefs} />
 
                   <div className="relative" ref={askMenuRef}>
                     <button
@@ -2418,6 +2441,22 @@ function ChatContent() {
                   </div>
                 </div>
               </div>
+
+              <ChatToolChips
+                disabled={isTyping}
+                onPick={(prompt) => {
+                  setInput(prompt);
+                  // Il testo resta modificabile: il cursore va in fondo al campo.
+                  requestAnimationFrame(() => {
+                    const el = textareaRef.current;
+                    if (!el) return;
+                    el.focus();
+                    el.setSelectionRange(prompt.length, prompt.length);
+                    el.style.height = "auto";
+                    el.style.height = el.scrollHeight + "px";
+                  });
+                }}
+              />
 
               {creditsBlocked && (
                 <div className="mb-3 flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-4">
@@ -2566,6 +2605,7 @@ function ChatContent() {
                   {isTyping ? <Square size={14} className="fill-current" /> : <Send size={16} />}
                 </button>
               </div>
+              <CreditsMeter user={user} usingLocalModel={usingLocalModel} />
             </div>
           </>
         )}

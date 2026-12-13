@@ -154,3 +154,8 @@ body {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
+
+/* Righe che scorrono in orizzontale senza barra (scorciatoie della chat).
+   Fuori dai layer di Tailwind: deve battere la regola globale `*` sopra. */
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }

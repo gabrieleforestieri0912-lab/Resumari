@@ -13,6 +13,7 @@ import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
 import { getVideoContext, getYouTubeVideoId } from '@/lib/youtube';
 import { sanitizeChatHistory, type HistoryTurn } from '@/lib/chat-history';
+import { AI_EFFORTS, parseEffort } from '@/lib/ai-preferences';
 import { channelsPromptLine, getUserChannels } from '@/lib/youtube-account';
 import {
   buildTimedTranscript,
@@ -37,8 +38,13 @@ export async function POST(request: Request) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ message: 'Non autorizzato' }, { status: 401 });
 
+  // `?mode=prepare`: il client usa un modello locale sul proprio computer, che
+  // il server non può raggiungere. La route prepara solo i messaggi (prompt,
+  // trascrizione, cronologia) e non chiama l'AI: niente crediti consumati.
+  const prepareOnly = new URL(request.url).searchParams.get('mode') === 'prepare';
+
   // 3. Verifica disponibilità crediti (pool mensile del piano dell'utente)
-  if (!hasEnoughCredits(user, CREDIT_COSTS.chat)) {
+  if (!prepareOnly && !hasEnoughCredits(user, CREDIT_COSTS.chat)) {
     return NextResponse.json(
       {
         error: 'insufficient_credits',
@@ -58,12 +64,15 @@ export async function POST(request: Request) {
     // Messaggi precedenti della conversazione: senza, le domande di seguito
     // ("spiegami meglio il secondo punto") non avevano contesto.
     let history: HistoryTurn[] = [];
+    // Impegno scelto nella chat: quanto contesto e quanto ragionamento.
+    let effortValue: unknown;
 
     // Parsing del corpo della richiesta (supporta JSON e multipart/form-data per le immagini)
     if (request.headers.get('content-type')?.includes('multipart/form-data')) {
       const formData = await request.formData();
       message = String(formData.get('message') || '');
       history = sanitizeChatHistory(formData.get('history'));
+      effortValue = formData.get('effort');
       providedVideoId = String(formData.get('videoId') || '') || undefined;
       documentContext = String(formData.get('documentContext') || '');
       const image = formData.get('image');
@@ -91,7 +100,10 @@ export async function POST(request: Request) {
       providedVideoId = body.videoId;
       documentContext = body.documentContext || '';
       history = sanitizeChatHistory(body.history);
+      effortValue = body.effort;
     }
+
+    const effort = AI_EFFORTS[parseEffort(effortValue)];
 
     if (!message.trim() && !imageDataUrl) {
       return NextResponse.json({ message: 'Inserisci un messaggio o allega un’immagine.' }, { status: 400 });
@@ -110,6 +122,7 @@ export async function POST(request: Request) {
     } catch {
       // Tabella non ancora migrata o database irraggiungibile: la chat funziona lo stesso.
     }
+    systemPrompt += effort.instruction;
     let contextData = "";
 
     // Aggiunta del contesto da documenti
@@ -132,7 +145,9 @@ export async function POST(request: Request) {
       const locateMode = isLocateQuestion(message);
       const timed = buildTimedTranscript(
         transcriptData?.transcript,
-        locateMode ? { windowSeconds: 10, maxChars: LOCATE_TRANSCRIPT_CHAR_BUDGET } : undefined,
+        locateMode
+          ? { windowSeconds: 10, maxChars: Math.max(effort.locateChars, LOCATE_TRANSCRIPT_CHAR_BUDGET) }
+          : { maxChars: effort.transcriptChars },
       );
 
       if (timed.text) {
@@ -161,6 +176,10 @@ export async function POST(request: Request) {
           : userText,
       },
     ];
+
+    if (prepareOnly) {
+      return NextResponse.json({ messages, videoId: videoId || null });
+    }
 
     // Selezione del modello (Vision se è presente un'immagine e se configurato)
     const aiModel = imageDataUrl && VISION_AI_MODEL ? VISION_AI_MODEL : DEFAULT_AI_MODEL;
@@ -203,7 +222,7 @@ export async function POST(request: Request) {
       return createSseStream(async ({ send, close }) => {
         let aiResponse = '';
         try {
-          for await (const delta of streamChatCompletion(messages, aiModel)) {
+          for await (const delta of streamChatCompletion(messages, aiModel, { reasoningEffort: effort.reasoning })) {
             aiResponse += delta;
             send('delta', { text: delta });
           }
@@ -227,7 +246,7 @@ export async function POST(request: Request) {
 
     // Generazione della risposta tramite xKiro (le emoji dell'AI vengono
     // mantenute: nessun filtro di rimozione)
-    const aiResponse = (await generateChatCompletion(messages, aiModel)) || '';
+    const aiResponse = (await generateChatCompletion(messages, aiModel, { reasoningEffort: effort.reasoning })) || '';
 
     const result = await persist(aiResponse);
     if (!result.ok) {

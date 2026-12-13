@@ -36,14 +36,19 @@ export default function Hero() {
   const blob2Y = useTransform(scrollYProgress, [0, 1], ["5%", "-5%"]);
   const blob3Y = useTransform(scrollYProgress, [0, 1], ["0%", "8%"]);
 
-  // 48 ID verificati (oEmbed + thumbnail 200): SOLO contenuti parlati e
-  // produttivi — talk TED/TEDx, interventi famosi, interviste/podcast,
-  // divulgazione tech e scienza, corsi di programmazione. Niente musica.
+  // 48 episodi lunghi (oltre 20 minuti, niente Shorts) di podcast e interviste
+  // in inglese su crescita personale, disciplina, motivazione e apprendimento:
+  // Andrew Huberman, Mel Robbins, The Diary Of A CEO, Jocko Podcast, Lewis
+  // Howes, Rich Roll, Tim Ferriss, Ali Abdaal, Daily Stoic, Mark Manson, Simon
+  // Sinek, Ed Mylett, Brendon Burchard, Chris Williamson, Tom Bilyeu.
+  // Scelti dicembre 2026 con la YouTube Data API (titoli filtrati per tema),
+  // canali alternati così ogni riga mescola autori diversi; miniature
+  // verificate (200).
   const ytThumbs = [
-    "DHjqpvDnNGE", "8jPQjjsBbIc", "PkZNo7MFNFg", "Ks-_Mh1QhMc", "eIrMbAQSU34", "D9Ihs241zeg", "aircAruvnKk", "H14bBuluwB8", "5MgBikgcWnY", "sNhhvQGsMEc", "QmOF0crdyRU", "ji5_MqicxSo",
-    "L_Guz73e6fw", "UF8uR6Z6KLc", "zOjov-2OZ0E", "IHZwWFHWa-w", "vLnPwxZdW4Y", "rrkrvAUbU9Y", "bMknfKXIFA8", "GXy__kBVq1M", "j6Ule7GXaRs", "c0KYU2j0TM4", "SqcY0GlETPk", "eIho2S0ZahI",
-    "W6NZfCO5SIk", "JTvcpdfGUtQ", "kqtD5dpn9C8", "xoxhDk-hwuo", "rfscVS0vtbw", "fCn8zs912OE", "Oe421EPjeBE", "h6fcK_fRYaI", "VrQgmNY96wo", "WUvTyaaNkzM", "0-S5a0eXPoc", "tIeHLnjs5U8",
-    "kUMe1FH4CHE", "i_LwzRVP7bg", "CBYhVcO4WgI", "HXV3zeQKqGY", "fBNz5xF-Kx4", "RGOj5yH7evk", "8aGhZQkoFbQ", "1Rs2ND1ryYc", "M7lc1UVf-VE", "UB1O30fR-EE", "8hly31xKli0", "hdI2bqOjy3c",
+    "XViYVrtQgYo", "qyA5_uVIEy0", "9UfsMYCzwuQ", "OJUkCkDz1gI", "VHteXaxb5lk", "tUD2DaYMyY0", "URwlV0URyH0", "Y0-xv7bNVvU", "IQcMbsbrrTE", "8o4FwiST_Uo", "bFIR7s_TNzI", "3tFYbQfGJaI",
+    "SzYQSHZ2kCs", "awBialpvOKk", "0o9HGhk8hXw", "2MVPbYbZ7ao", "B0uqpHvVwjw", "FRoQOzZRcpw", "7mV46zHreLI", "O_00ysamInM", "VRTTdp4Tc-Y", "f4r3aUiWpQY", "uRCskQbL1KY", "NIV3LP4eVqg",
+    "MCsFfS5dU7w", "NyQu6rJVSXo", "QsFW3tn4SFA", "MqVTEJSLqr0", "M6KFJxYoot0", "-6PuYw92m1c", "LUZP83OdvXo", "CdoE9wOqzx0", "G7wWt-tBI1o", "BNRfzI6E1Es", "fwTVrJafRpE", "Uo77yoH4JrU",
+    "b7toZmGJ_ho", "KVDs3-zuTyo", "N7rShowwYro", "3cbE498Pt3Y", "Y1yFz1DytDo", "szVXpM7VVMg", "UzA0WaXlNZ0", "7CbgMvXYpsM", "brzkTni-nTQ", "ZfN-FFHS0w4", "Xsm7KrMQtrQ", "mmNFcjmKI_0",
   ];
   const rows = [
     ytThumbs.slice(0, 12),
