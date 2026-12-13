@@ -35,17 +35,11 @@ function CallbackContent() {
           throw new Error(sessionError?.message || "Errore durante l'autenticazione");
         }
 
-        const { email, user_metadata } = session.user;
-
+        // Il server legge email, nome e foto dal token verificato con Supabase,
+        // non da dati inviati dal client.
         const res = await fetch("/api/auth/supabase-callback", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email,
-            name: user_metadata?.full_name || user_metadata?.name || null,
-            picture: user_metadata?.avatar_url || user_metadata?.picture || null,
-            id: session.user.id,
-          }),
+          headers: { Authorization: `Bearer ${session.access_token}` },
         });
 
         if (!res.ok) {

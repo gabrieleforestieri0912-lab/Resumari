@@ -10,14 +10,18 @@ const JWT_SECRET = process.env.JWT_SECRET;
  * Sincronizza l'utente autenticato esternamente con il database locale di Resumari,
  * creando l'utente se non esiste o aggiornandone i dati.
  *
- * Aspetta un JSON con i dati dell'utente (email, name, picture, id).
+ * Richiede `Authorization: Bearer <access_token Supabase>`. L'identità (email,
+ * nome, foto) viene letta SOLO dall'utente che Supabase restituisce per quel
+ * token: il body non è mai considerato, altrimenti chiunque potrebbe ottenere
+ * una sessione per qualsiasi email.
  */
 export async function POST(request: Request) {
   try {
-    const { email, name, picture, id: supabaseId } = await request.json();
+    const authHeader = request.headers.get('authorization') || '';
+    const accessToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
-    if (!email) {
-      return NextResponse.json({ message: 'Email obbligatoria' }, { status: 400 });
+    if (!accessToken) {
+      return NextResponse.json({ message: 'Token di accesso mancante' }, { status: 401 });
     }
 
     if (!JWT_SECRET) {
@@ -26,11 +30,28 @@ export async function POST(request: Request) {
 
     const client = getServiceClient();
 
+    // Verifica il token con Supabase: solo così sappiamo chi ha davvero fatto il login.
+    const { data: authData, error: authError } = await client.auth.getUser(accessToken);
+    const verifiedUser = authData?.user;
+    if (authError || !verifiedUser?.email) {
+      return NextResponse.json({ message: 'Token di accesso non valido' }, { status: 401 });
+    }
+
+    // Un'email non confermata non prova che chi fa login ne sia il proprietario.
+    if (!verifiedUser.email_confirmed_at) {
+      return NextResponse.json({ message: 'Email non confermata' }, { status: 403 });
+    }
+
+    const email = verifiedUser.email.toLowerCase();
+    const metadata = verifiedUser.user_metadata || {};
+    const name: string | null = metadata.full_name || metadata.name || null;
+    const picture: string | null = metadata.avatar_url || metadata.picture || null;
+
     // Verifica se esiste già un utente con l'email fornita
     let { data: user } = await client
       .from(TABLES.USERS)
       .select()
-      .eq('email', email.toLowerCase())
+      .eq('email', email)
       .single();
 
     if (user) {
@@ -49,7 +70,7 @@ export async function POST(request: Request) {
       const { data: newUser, error } = await client
         .from(TABLES.USERS)
         .insert({
-          email: email.toLowerCase(),
+          email,
           name: name || email.split('@')[0],
           picture,
           password: null,
