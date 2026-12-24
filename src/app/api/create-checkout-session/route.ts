@@ -7,9 +7,9 @@ import { findSubscription, isLiveSubscription, stripe } from '@/lib/stripe';
 // la landing e con l'account), così l'importo addebitato coincide sempre con
 // quello pubblicizzato.
 const PLAN_DATA: Record<string, { name: string; description: string }> = {
-  standard: { name: getPlanName('standard'), description: 'Piano Standard mensile' },
-  pro: { name: getPlanName('pro'), description: 'Piano Pro mensile' },
-  business: { name: getPlanName('business'), description: 'Piano Business mensile' },
+  standard: { name: getPlanName('standard'), description: 'Piano Standard' },
+  pro: { name: getPlanName('pro'), description: 'Piano Pro' },
+  business: { name: getPlanName('business'), description: 'Piano Business' },
 };
 
 export async function POST(request: Request) {
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
             currency: 'eur',
             product_data: {
               name: planInfo.name,
-              description: `${planInfo.description} — ${monthlyLimit} crediti al mese`,
+              description: `${planInfo.description} ${cycle === 'annual' ? 'annuale' : 'mensile'} — ${monthlyLimit} crediti al mese`,
             },
             unit_amount: Math.round(price * 100),
             recurring: {

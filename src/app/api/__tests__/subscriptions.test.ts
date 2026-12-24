@@ -124,6 +124,15 @@ describe('checkout con un abbonamento in corso', () => {
   })
 })
 
+describe('descrizione del piano nel checkout', () => {
+  it.each([['monthly', 'Piano Pro mensile — 2500 crediti al mese'], ['annual', 'Piano Pro annuale — 2500 crediti al mese']])('%s', async (billingCycle, description) => {
+    setup(null)
+    await checkoutPOST(mockPostRequest({ plan: 'pro', billingCycle }))
+    const [item] = stripeMock.checkout.sessions.create.mock.calls[0][0].line_items
+    expect(item.price_data.product_data.description).toBe(description)
+  })
+})
+
 describe('/api/subscription', () => {
   it('mostra il prossimo rinnovo e disdice a fine periodo', async () => {
     setup('sub_old', sub('sub_old'))
