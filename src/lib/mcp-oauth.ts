@@ -15,6 +15,9 @@ export const AUTH_CODE_TTL_SECONDS = 120
 /** Durata del token d'accesso emesso per i client MCP. */
 export const ACCESS_TOKEN_TTL_SECONDS = 7 * 24 * 3600
 
+// https://claude.com/docs/connectors/building/authentication
+const KNOWN_CLIENT_CALLBACKS = ['https://claude.ai/api/mcp/auth_callback']
+
 function secret(): string {
   const value = process.env.JWT_SECRET
   if (!value) throw new Error('JWT_SECRET non configurata: il flusso OAuth non può firmare i token')
@@ -56,8 +59,8 @@ export function issuerFromRequest(request: Request): string {
  *
  * I client MCP locali (Claude Desktop, Cursor,...) callbacks su
  * `http://localhost:<porta>/...` con porta casuale: sono ammessi. Gli host
- * remoti devono essere esplicitamente autorizzati via
- * `MCP_OAUTH_REDIRECT_URIS` (lista separata da virgole), altrimenti il
+ * remoti devono essere elencati in `KNOWN_CLIENT_CALLBACKS` o in
+ * `MCP_OAUTH_REDIRECT_URIS` (origin o indirizzi completi, separati da virgole), altrimenti il
  * codice di autorizzazione potrebbe essere dirottato verso un attaccante.
  */
 export function isAllowedRedirectUri(redirectUri: string, origin: string): boolean {
@@ -73,7 +76,8 @@ export function isAllowedRedirectUri(redirectUri: string, origin: string): boole
     .map((s) => s.trim())
     .filter(Boolean)
 
-  if (allowList.includes(url.origin)) return true
+  if (KNOWN_CLIENT_CALLBACKS.includes(redirectUri) || allowList.includes(redirectUri)) return true
+  if (url.origin !== 'null' && allowList.includes(url.origin)) return true
   if (url.origin === origin) return true
   // Callback locali dei client MCP: loopback su porta qualsiasi.
   if ((url.protocol === 'http:' || url.protocol === 'https:') && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {

@@ -1,7 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp'
 import { z } from 'zod'
-import { createJob, getJobAsync, processJob } from '@/lib/mcp-jobs'
+import { after } from 'next/server'
+import { createJob, getJobAsync, persistJobSnapshot, processJob } from '@/lib/mcp-jobs'
 import { authenticateApiRequest } from '@/lib/api-auth'
 import { CREDIT_COSTS } from '@/lib/credits'
 import type { User } from '@/lib/types'
@@ -48,9 +49,11 @@ function createServer(user: McpUser) {
       }
 
       const job = createJob(videoId, user.id)
-      // Fire-and-forget sullo stesso event loop: lo snapshot sync va su
-      // Supabase, ma l'elaborazione resta locale (fallback Map + DB in lettura).
-      void processJob(job).catch((err) => console.error('MCP job failed:', err))
+      // Lo snapshot va salvato prima di rispondere: il client può chiedere lo
+      // stato a un'altra istanza. `after` tiene viva la funzione serverless
+      // finché la trascrizione non è finita.
+      await persistJobSnapshot(job)
+      after(() => processJob(job))
 
       return {
         content: [{

@@ -37,7 +37,7 @@ const jobs = new Map<string, TranscribeJob>()
  * Snapshot best-effort su Supabase. Se la tabella non esiste (migration non
  * applicata) l'upsert fallisce in silenzio: la Map resta attiva.
  */
-async function persistJobSnapshot(job: TranscribeJob): Promise<void> {
+export async function persistJobSnapshot(job: TranscribeJob): Promise<void> {
   try {
     await getServiceClient()
       .from(TABLES.MCP_JOBS)
@@ -71,8 +71,6 @@ export function createJob(videoId: string, userId?: string | null): TranscribeJo
     created_at: Date.now(),
   }
   jobs.set(job.job_id, job)
-  // Best-effort: snapshot iniziale su Supabase (fire-and-forget).
-  void persistJobSnapshot(job).catch(() => {})
   return job
 }
 
@@ -110,7 +108,9 @@ export async function getJobAsync(jobId: string): Promise<TranscribeJob | undefi
       error: data.error ?? undefined,
       credits_charged: data.credits_charged ?? 0,
     }
-    jobs.set(job.job_id, job)
+    // Un job ancora in corso su un'altra istanza non va in memoria: resterebbe
+    // "processing" per sempre.
+    if (job.status !== 'processing') jobs.set(job.job_id, job)
     return job
   } catch {
     return undefined
@@ -120,25 +120,25 @@ export async function getJobAsync(jobId: string): Promise<TranscribeJob | undefi
 /**
  * Segna un job come completato e salva i risultati della trascrizione.
  */
-export function completeJob(jobId: string, result: TranscribeJob['result']) {
+export async function completeJob(jobId: string, result: TranscribeJob['result']) {
   const job = jobs.get(jobId)
   if (job) {
     job.status = 'completed'
     job.result = result
-    void persistJobSnapshot(job).catch(() => {})
+    await persistJobSnapshot(job)
   }
 }
 
 /**
  * Segna un job come fallito e registra l'errore riscontrato.
  */
-export function failJob(jobId: string, error: string) {
+export async function failJob(jobId: string, error: string) {
   const job = jobs.get(jobId)
   if (job) {
     job.status = 'failed'
     job.error = error
     job.credits_charged = 0
-    void persistJobSnapshot(job).catch(() => {})
+    await persistJobSnapshot(job)
   }
 }
 
@@ -159,7 +159,7 @@ export async function processJob(job: TranscribeJob) {
     ])
 
     if (!transcriptData || transcriptData.transcript.length === 0) {
-      failJob(job.job_id, 'no_transcript: Il video non ha sottotitoli disponibili')
+      await failJob(job.job_id, 'no_transcript: Il video non ha sottotitoli disponibili')
       return
     }
 
@@ -176,7 +176,7 @@ export async function processJob(job: TranscribeJob) {
     if (job.user_id) {
       const remaining = await deductCredits(job.user_id, CREDIT_COSTS.transcriptionApi)
       if (remaining === null) {
-        failJob(job.job_id, 'insufficient_credits: crediti esauriti prima della trascrizione')
+        await failJob(job.job_id, 'insufficient_credits: crediti esauriti prima della trascrizione')
         return
       }
       creditsCharged = CREDIT_COSTS.transcriptionApi
@@ -185,7 +185,7 @@ export async function processJob(job: TranscribeJob) {
     const stored = jobs.get(job.job_id)
     if (stored) stored.credits_charged = creditsCharged
 
-    completeJob(job.job_id, {
+    await completeJob(job.job_id, {
       title: details?.title || 'Video',
       channel: details?.channelTitle || 'Canale sconosciuto',
       transcript,
@@ -193,6 +193,6 @@ export async function processJob(job: TranscribeJob) {
       language: transcriptData.language,
     })
   } catch (err: unknown) {
-    failJob(job.job_id, err instanceof Error ? err.message : 'Errore durante la trascrizione')
+    await failJob(job.job_id, err instanceof Error ? err.message : 'Errore durante la trascrizione')
   }
 }

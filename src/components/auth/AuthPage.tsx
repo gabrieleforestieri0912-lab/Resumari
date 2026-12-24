@@ -7,6 +7,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/components/LanguageContext";
 import FormPanel from "@/components/auth/FormPanel";
+import { safeCallbackUrl } from "@/lib/callback-url";
 import DescriptionPanel from "@/components/auth/DescriptionPanel";
 
 type AuthView = 'login' | 'register';
@@ -26,8 +27,7 @@ export default function AuthPage() {
   // Destinazione richiesta da una pagina precedente (es. il flusso OAuth di
   // MCP rimanda a /login?callbackUrl=...). Si accettano solo path interni:
   // un callbackUrl esterno trasformerebbe il login in un open redirect.
-  const rawCallbackUrl = searchParams.get('callbackUrl');
-  const callbackUrl = rawCallbackUrl && /^\/(?!\/)/.test(rawCallbackUrl) ? rawCallbackUrl : undefined;
+  const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
 
   useEffect(() => {
     document.title = view === 'login' ? "Accedi | Resumari" : "Registrati | Resumari";

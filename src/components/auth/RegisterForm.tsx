@@ -43,8 +43,10 @@ export default function RegisterForm({ locale, onSwitch, callbackUrl }: { locale
       const data = await response.json();
       if (response.ok) {
         saveSession(data.token, data.user);
+        // Il cookie serve alle pagine aperte dal browser, come il consenso MCP.
+        await signIn("credentials", { email, password, redirect: false });
         setMessage({ text: locale === 'it' ? "Account creato! Reindirizzamento..." : "Account created! Redirecting...", type: "success" });
-        setTimeout(() => router.push(callbackUrl || "/"), 1500);
+        setTimeout(() => callbackUrl ? window.location.assign(callbackUrl) : router.push("/"), 1500);
       } else {
         setMessage({ text: data.message || (locale === 'it' ? "Errore durante la registrazione" : "Error during signup"), type: "error" });
       }

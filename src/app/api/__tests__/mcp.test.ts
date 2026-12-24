@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { apiAuthMocks, jobsMocks, creditsMocks } = vi.hoisted(() => ({
   apiAuthMocks: { authenticateApiRequest: vi.fn() },
-  jobsMocks: { createJob: vi.fn(), getJobAsync: vi.fn(), processJob: vi.fn() },
+  jobsMocks: { createJob: vi.fn(), getJobAsync: vi.fn(), processJob: vi.fn(), persistJobSnapshot: vi.fn() },
   creditsMocks: { CREDIT_COSTS: { transcriptionApi: 2 } },
 }))
 
+// Fuori da una richiesta Next `after` lancia: qui si registra solo il lavoro.
+const afterMock = vi.hoisted(() => vi.fn())
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), after: afterMock }))
 vi.mock('@/lib/api-auth', () => apiAuthMocks)
 vi.mock('@/lib/mcp-jobs', () => jobsMocks)
 vi.mock('@/lib/credits', () => creditsMocks)
@@ -73,6 +76,9 @@ describe('POST /api/mcp (auth)', () => {
     const body = await res.json()
     expect(JSON.parse(body.result.content[0].text).job_id).toBe('job1')
     expect(jobsMocks.createJob).toHaveBeenCalledWith('https://youtu.be/DHjqpvDnNGE', 'u1')
+    expect(jobsMocks.persistJobSnapshot).toHaveBeenCalledOnce()
+    await afterMock.mock.calls[0][0]()
+    expect(jobsMocks.processJob).toHaveBeenCalledOnce()
   })
 
   it('non lascia leggere a un altro utente il job di qualcun altro', async () => {

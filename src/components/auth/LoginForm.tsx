@@ -144,7 +144,7 @@ export default function LoginForm({ locale, onSwitch, callbackUrl }: { locale: s
         }
       }
       setMessage({ text: locale === 'it' ? "Bentornato! Reindirizzamento..." : "Welcome back! Redirecting...", type: "success" });
-      setTimeout(() => router.push(callbackUrl || "/"), 1500);
+      setTimeout(() => callbackUrl ? window.location.assign(callbackUrl) : router.push("/"), 1500);
     } catch {
       setMessage({ text: locale === 'it' ? "Errore di rete. Riprova più tardi." : "Network error. Please try again later.", type: "error" });
     } finally {

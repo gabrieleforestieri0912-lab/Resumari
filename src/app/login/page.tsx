@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { signIn } from "next-auth/react";
 import { saveSession, saveUser } from "@/lib/session";
 import { getPlanLimit } from "@/lib/plans";
+import { safeCallbackUrl } from "@/lib/callback-url";
 import { useLanguage } from "@/components/LanguageContext";
 import {
   Mail,
@@ -138,6 +139,8 @@ function LoginForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: num
   const [showPassword, setShowPassword] = useState(false);
   const [showForgot, setShowForgot] = useState(false);
   const router = useRouter();
+  // Pagina che ha chiesto il login (es. il consenso MCP).
+  const callbackUrl = safeCallbackUrl(useSearchParams().get("callbackUrl"));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +181,7 @@ function LoginForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: num
       // trascrizioni o handoff dell'estensione), torna lì invece che in home,
       // altrimenti la richiesta resterebbe in attesa senza mai partire.
       setTimeout(() => {
+        if (callbackUrl) return window.location.assign(callbackUrl);
         const hasPending =
           localStorage.getItem("resumari_pending_video") ||
           localStorage.getItem("resumari_pending_channel");
@@ -191,7 +195,7 @@ function LoginForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: num
   };
 
   const handleGoogleLogin = async () => {
-    await signIn("google", { callbackUrl: "/" });
+    await signIn("google", { callbackUrl: callbackUrl || "/" });
   };
 
   return (
@@ -269,6 +273,8 @@ function SignupForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: nu
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
+  // Pagina che ha chiesto il login (es. il consenso MCP).
+  const callbackUrl = safeCallbackUrl(useSearchParams().get("callbackUrl"));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,9 +297,12 @@ function SignupForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: nu
       const data = await response.json();
       if (response.ok) {
         saveSession(data.token, data.user);
+        // Il cookie serve alle pagine aperte dal browser, come il consenso MCP.
+        await signIn("credentials", { email, password, redirect: false });
         setMessage({ text: locale === 'it' ? "Account creato! Reindirizzamento..." : "Account created! Redirecting...", type: "success" });
         // Come per il login: una trascrizione in coda ha priorità sulla home.
         setTimeout(() => {
+          if (callbackUrl) return window.location.assign(callbackUrl);
           const hasPending =
             localStorage.getItem("resumari_pending_video") ||
             localStorage.getItem("resumari_pending_channel");
@@ -310,7 +319,7 @@ function SignupForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: nu
   };
 
   const handleGoogleLogin = async () => {
-    await signIn("google", { callbackUrl: "/" });
+    await signIn("google", { callbackUrl: callbackUrl || "/" });
   };
 
   return (

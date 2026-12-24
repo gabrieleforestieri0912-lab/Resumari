@@ -12,7 +12,11 @@ import { isAllowedRedirectUri, signAccessToken, verifyAuthCode, verifyPkce } fro
 export async function POST(request: Request) {
   let body: Record<string, unknown>
   try {
-    body = await request.json()
+    // Lo standard OAuth (RFC 6749) prevede il formato form; il JSON resta
+    // accettato per i client già collegati.
+    body = request.headers.get('content-type')?.includes('application/json')
+      ? await request.json()
+      : Object.fromEntries(new URLSearchParams(await request.text()))
   } catch {
     return NextResponse.json({ error: 'invalid_request' }, { status: 400 })
   }

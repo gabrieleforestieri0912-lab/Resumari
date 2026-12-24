@@ -9,8 +9,9 @@ vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://typo-resuamri.vercel.app')
 const { authMocks } = vi.hoisted(() => ({ authMocks: { getAuthenticatedUser: vi.fn() } }))
 vi.mock('@/lib/auth', () => authMocks)
 
-import { GET as authorizeGET } from '@/app/api/mcp/oauth/authorize/route'
+import { GET as authorizeGET, POST as authorizePOST } from '@/app/api/mcp/oauth/authorize/route'
 import { POST as tokenPOST } from '@/app/api/mcp/oauth/token/route'
+import { POST as registerPOST } from '@/app/api/mcp/oauth/register/route'
 import { GET as configGET } from '@/app/api/mcp/oauth/config/route'
 import { GET as protectedResourceGET } from '@/app/api/mcp/oauth/protected-resource/route'
 import { signAuthCode, verifyAuthCode, verifyPkce, isAllowedRedirectUri } from '@/lib/mcp-oauth'
@@ -97,9 +98,16 @@ describe('GET /api/mcp/oauth/authorize', () => {
     expect(location.searchParams.get('error')).toBe('access_denied')
   })
 
-  it('redirect con code e state per utente autenticato con crediti', async () => {
+  it('chiede il consenso e dà il codice solo dopo la conferma dalla nostra pagina', async () => {
     const { challenge } = pkce()
-    const res = await authorizeGET(new Request(`${ORIGIN}/api/mcp/oauth/authorize?redirect_uri=${encodeURIComponent(REDIRECT)}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz`))
+    const url = `${ORIGIN}/api/mcp/oauth/authorize?redirect_uri=${encodeURIComponent(REDIRECT)}&code_challenge=${challenge}&code_challenge_method=S256&state=xyz`
+    const page = await authorizeGET(new Request(url))
+    expect(page.headers.get('location')).toBeNull()
+    expect(await page.text()).toContain('a@b.c')
+    expect((await authorizePOST(new Request(url, { method: 'POST', headers: { origin: 'https://evil.example' } }))).status).toBe(403)
+
+    const res = await authorizePOST(new Request(url, { method: 'POST', headers: { origin: ORIGIN } }))
+    expect(res.status).toBe(303)
     const location = new URL(res.headers.get('location')!)
     expect(location.origin + location.pathname).toBe(REDIRECT)
     expect(location.searchParams.get('state')).toBe('xyz')
@@ -135,6 +143,16 @@ describe('POST /api/mcp/oauth/token', () => {
     expect(body.access_token).toBeTruthy()
   })
 
+  it('accetta il formato form previsto dallo standard OAuth', async () => {
+    const { verifier, challenge } = pkce()
+    const code = signAuthCode({ userId: 'u1', redirectUri: REDIRECT, codeChallenge: challenge })
+    const res = await tokenPOST(new Request(`${ORIGIN}/api/mcp/oauth/token`, {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT, code_verifier: verifier }),
+    }))
+    expect(res.status).toBe(200)
+  })
+
   it('invalid_grant con code_verifier sbagliato', async () => {
     const { challenge } = pkce()
     const code = signAuthCode({ userId: 'u1', redirectUri: REDIRECT, codeChallenge: challenge })
@@ -156,6 +174,24 @@ describe('POST /api/mcp/oauth/token', () => {
       body: JSON.stringify({ grant_type: 'authorization_code', code, redirect_uri: 'http://localhost:9999/altro', code_verifier: verifier }),
     }))
     expect(res.status).toBe(400)
+  })
+})
+
+describe('POST /api/mcp/oauth/register', () => {
+  const register = (redirect_uris: string[]) =>
+    registerPOST(new Request(`${ORIGIN}/api/mcp/oauth/register`, { method: 'POST', body: JSON.stringify({ redirect_uris }) }))
+
+  it('registra Claude e scarta i callback non autorizzati', async () => {
+    const claude = 'https://claude.ai/api/mcp/auth_callback'
+    const res = await register([claude, 'https://claude.ai/altro', 'https://evil.example/cb'])
+    expect(res.status).toBe(201)
+    const body = await res.json()
+    expect(body.client_id).toBeTruthy()
+    expect(body.redirect_uris).toEqual([claude])
+  })
+
+  it('400 se nessun callback è autorizzato', async () => {
+    expect((await register(['https://evil.example/cb'])).status).toBe(400)
   })
 })
 

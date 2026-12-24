@@ -16,6 +16,7 @@ export async function GET(request: Request) {
     issuer,
     authorization_endpoint: `${issuer}/api/mcp/oauth/authorize`,
     token_endpoint: `${issuer}/api/mcp/oauth/token`,
+    registration_endpoint: `${issuer}/api/mcp/oauth/register`,
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code'],
     // Solo PKCE S256: i client MCP sono pubblici e non hanno un client_secret.
