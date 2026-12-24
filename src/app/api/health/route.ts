@@ -23,9 +23,9 @@ function supabaseKeyRole(key: string): string {
  * Verifica che una tabella sia raggiungibile e leggibile dal service client.
  * Serve a distinguere "migration non applicata" da "tabella vuota".
  */
-async function tableStatus(table: string): Promise<string> {
+async function tableStatus(table: string, columns = '*'): Promise<string> {
   try {
-    const { error } = await getServiceClient().from(table).select('*').limit(1);
+    const { error } = await getServiceClient().from(table).select(columns).limit(1);
     if (!error) return 'ok';
     const code = error.code || '';
     const message = error.message || '';
@@ -79,6 +79,8 @@ export async function GET() {
   // alla sola memoria, senza `mcp_jobs` i job MCP non sopravvivono al recycle.
   if (checks.env_NEXT_PUBLIC_SUPABASE_URL === 'set' && checks.env_SUPABASE_SERVICE_ROLE_KEY === 'set') {
     checks.db_users = await tableStatus(TABLES.USERS);
+    // Senza questa colonna i pagamenti Stripe non attivano il piano.
+    checks.db_credits_renewal = await tableStatus(TABLES.USERS, 'credits_renew_at');
     checks.db_api_keys = await tableStatus(TABLES.API_KEYS);
     checks.db_rate_limits = await tableStatus(TABLES.RATE_LIMITS);
     checks.db_mcp_jobs = await tableStatus(TABLES.MCP_JOBS);

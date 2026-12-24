@@ -1,14 +1,7 @@
 import { NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { getPlanName, getPlanLimit, getPlanPrice, type BillingCycle } from '@/lib/plans';
-
-let stripe: Stripe | null = null;
-if (process.env.STRIPE_SECRET_KEY) {
-  stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: '2024-12-18.acacia' as any,
-  });
-}
+import { findSubscription, isLiveSubscription, stripe } from '@/lib/stripe';
 
 // Prezzi e crediti dei piani vivono in `@/lib/plans` (fonte unica condivisa con
 // la landing e con l'account), così l'importo addebitato coincide sempre con
@@ -50,7 +43,19 @@ export async function POST(request: Request) {
       );
     }
 
+    // Con un abbonamento in corso si riusa lo stesso cliente: il webhook
+    // disdice quello vecchio e il residuo resta come credito sul cliente.
+    const current = await findSubscription(stripe, user.stripe_subscription_id);
+    const live = current && isLiveSubscription(current) ? current : null;
+    if (live && live.metadata?.plan === plan && (live.metadata?.billingCycle || 'monthly') === cycle) {
+      return NextResponse.json(
+        { message: 'Hai già questo piano. Puoi gestirlo dalle Impostazioni.' },
+        { status: 409 }
+      );
+    }
+
     const session = await stripe.checkout.sessions.create({
+      ...(live ? { customer: typeof live.customer === 'string' ? live.customer : live.customer.id } : {}),
       payment_method_types: ['card'],
       line_items: [
         {

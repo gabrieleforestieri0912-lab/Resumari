@@ -37,7 +37,7 @@ incorporate al momento della build):
 ## 3. Dopo il deploy
 
 - **Stripe**: registra il webhook endpoint `https://resumari.vercel.app/api/webhooks/stripe` con gli eventi
-  `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`
+  `checkout.session.completed`, `invoice.paid` (ricarica i crediti a ogni rinnovo), `customer.subscription.updated`, `customer.subscription.deleted`
   e incolla il secret in `STRIPE_WEBHOOK_SECRET`.
 - **Google OAuth**: nella Google Cloud Console aggiungi `https://resumari.vercel.app/api/auth/callback/google`
   (e l'URI di callback di NextAuth) alle **Authorized redirect URIs**.
@@ -56,7 +56,8 @@ incorporate al momento della build):
   `noreply@resumari.com` non finiscono in spam.
 - **Supabase**: applica **tutte** le migration in `supabase/migrations/`, nell'ordine:
   `migration-api-keys.sql`, `migration-rate-limits.sql`, `migration-transcripts.sql`, `migration-mcp-jobs.sql`,
-  `migration-youtube-channels.sql` (canali YouTube collegati dagli utenti) e per ultima
+  `migration-youtube-channels.sql` (canali YouTube collegati dagli utenti), `migration-credits-renewal.sql`
+  (**prima** di pubblicare il codice: senza, i pagamenti non attivano il piano) e per ultima
   `migration-security-rls.sql`, che chiude tutte le tabelle all'accesso con la chiave pubblica.
   `migration-api-keys.sql` e `migration-rate-limits.sql` sono obbligatorie per API key e rate limit,
   `migration-mcp-jobs.sql` per i job del server MCP. Tutte abilitano RLS: le tabelle sono

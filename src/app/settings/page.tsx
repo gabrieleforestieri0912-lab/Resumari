@@ -10,6 +10,7 @@ import { getCreditsUsage, isPaidPlan } from "@/lib/plans";
 import Image from "next/image";
 import { useTheme } from "next-themes";
 import YouTubeAccountSection from "@/components/settings/YouTubeAccountSection";
+import SubscriptionSection from "@/components/settings/SubscriptionSection";
 import AiModelSection from "@/components/settings/AiModelSection";
 import {
   ArrowLeft,
@@ -699,8 +700,8 @@ export default function Settings() {
                 </p>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
                   {locale === 'it'
-                    ? `${planUsage.remaining} crediti rimasti su ${planUsage.limit} al mese`
-                    : `${planUsage.remaining} credits left out of ${planUsage.limit} per month`}
+                    ? `${planUsage.remaining} crediti rimasti su ${planUsage.limit}${isPaidPlan(planUsage.plan) ? ' al mese' : ' di prova'}`
+                    : `${planUsage.remaining} credits left out of ${planUsage.limit}${isPaidPlan(planUsage.plan) ? ' per month' : ' trial credits'}`}
                 </p>
               </div>
               {!isPaidPlan(planUsage.plan) && (
@@ -714,7 +715,7 @@ export default function Settings() {
             </div>
             <div className="bg-gray-50 dark:bg-zinc-800 rounded-xl p-4">
               <div className="flex justify-between text-xs font-bold text-gray-500 dark:text-zinc-400 mb-2">
-                <span>{locale === 'it' ? 'Crediti utilizzati questo mese' : 'Credits used this month'}</span>
+                <span>{locale === 'it' ? 'Crediti utilizzati' : 'Credits used'}</span>
                 <span>{planUsage.used} / {planUsage.limit}</span>
               </div>
               <div className="w-full bg-gray-200 dark:bg-zinc-700 rounded-full h-2">
@@ -727,11 +728,12 @@ export default function Settings() {
                 <p className="flex items-center gap-1.5 text-[11px] font-bold text-red-600 dark:text-red-400 mt-2">
                   <AlertCircle size={12} />
                   {locale === 'it'
-                    ? 'Crediti esauriti: chat e trascrizioni sono bloccate fino al rinnovo.'
-                    : 'Credits exhausted: chat and transcriptions are blocked until renewal.'}
+                    ? 'Crediti esauriti: chat e trascrizioni sono bloccate fino al rinnovo o a un piano superiore.'
+                    : 'Credits exhausted: chat and transcriptions are blocked until renewal or an upgrade.'}
                 </p>
               )}
             </div>
+            <SubscriptionSection locale={locale} />
           </div>
         </motion.div>
 
@@ -803,7 +805,8 @@ export default function Settings() {
                 </p>
                 <p className="text-xs text-gray-500 dark:text-zinc-400">
                   Verranno eliminati tutti i tuoi dati, chat e contenuti
-                  associati al tuo account.
+                  associati al tuo account. Un eventuale abbonamento viene
+                  disdetto subito, senza rimborso del periodo residuo.
                 </p>
                 <div className="flex gap-3">
                   <button

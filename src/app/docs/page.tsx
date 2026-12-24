@@ -463,7 +463,12 @@ export default function DocsPage() {
                 sommano al mese successivo.
               </li>
               <li>
-                Con il pagamento annuale paghi l’equivalente di dieci mesi invece di dodici.
+                Se cambi piano, quello nuovo parte subito e la parte non usata del vecchio diventa
+                credito per i prossimi addebiti.
+              </li>
+              <li>
+                Con il pagamento annuale paghi l’equivalente di dieci mesi invece di dodici; i crediti si
+                ricaricano comunque ogni mese.
               </li>
               <li>
                 Quando i crediti finiscono, trascrizioni e chat si fermano fino al rinnovo o al
@@ -598,9 +603,9 @@ export default function DocsPage() {
               </li>
             </List>
             <Note>
-              Eliminare l’account non annulla un abbonamento attivo su Stripe. Per disdire un
-              piano a pagamento scrivi al <A href="/support">supporto</A> prima di eliminare
-              l’account.
+              Per disdire un piano a pagamento apri <A href="/settings">Impostazioni</A>, sezione
+              Abbonamento: resta attivo fino alla fine del periodo pagato. Eliminare l’account
+              disdice subito l’abbonamento, senza rimborso del periodo residuo.
             </Note>
           </Section>
 
@@ -614,8 +619,8 @@ export default function DocsPage() {
             </P>
             <H3>“Crediti esauriti”</H3>
             <P>
-              Hai usato tutti i crediti del piano. Tornano al rinnovo, oppure subito se passi a un
-              piano superiore dalla sezione <A href="/#pricing">Prezzi</A>.
+              Hai usato tutti i crediti del piano. Nei piani a pagamento tornano al rinnovo mensile,
+              oppure subito se passi a un piano superiore dalla sezione <A href="/#pricing">Prezzi</A>.
             </P>
             <H3>Una risposta non ha timestamp</H3>
             <P>

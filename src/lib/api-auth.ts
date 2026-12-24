@@ -2,6 +2,7 @@ import crypto from 'crypto'
 import { findApiKeyByKeyHash, touchApiKey, findUserById } from '@/lib/db'
 import type { User } from '@/lib/types'
 import { verifyAccessToken } from '@/lib/mcp-oauth'
+import { renewCreditsIfDue } from '@/lib/credits'
 import { isSessionCurrent, verifySessionToken } from '@/lib/session-token'
 import { RATE_LIMIT_RETENTION_MS } from '@/lib/rate-limit'
 import { API_RATE_LIMIT_PER_MINUTE } from '@/lib/api-keys'
@@ -99,10 +100,11 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuthResul
     return { authenticated: false, error: 'rate_limited', status: 429 }
   }
 
-  const user = await findUserById(keyRecord.user_id)
-  if (!user) {
+  const found = await findUserById(keyRecord.user_id)
+  if (!found) {
     return { authenticated: false, error: 'invalid_api_key', status: 401 }
   }
+  const user = await renewCreditsIfDue(found)
 
   // Aggiorna l'ultimo utilizzo della chiave (fire-and-forget: non blocca la risposta)
   void touchApiKey(keyRecord.id).catch(() => {})
@@ -158,10 +160,11 @@ export async function authenticateApiRequest(request: Request): Promise<ApiAuthR
     return { authenticated: false, error: 'rate_limited', status: 429 }
   }
 
-  const user = await findUserById(userId)
-  if (!user || !isSessionCurrent(pv, user)) {
+  const found = await findUserById(userId)
+  if (!found || !isSessionCurrent(pv, found)) {
     return { authenticated: false, error: 'invalid_token', status: 401 }
   }
+  const user = await renewCreditsIfDue(found)
 
   return {
     authenticated: true,

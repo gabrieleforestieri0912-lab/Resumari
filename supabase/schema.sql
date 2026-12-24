@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS public.users (
     plan TEXT DEFAULT 'free',
     locale TEXT DEFAULT 'it',
     stripe_subscription_id TEXT,
+    credits_renew_at TIMESTAMPTZ,
     reset_token TEXT,
     reset_token_expiry BIGINT,
     created_at TIMESTAMPTZ DEFAULT NOW(),

@@ -87,6 +87,9 @@ export function isPaidPlan(plan?: string | null): boolean {
  * stesso testo, con il nome del piano e il limite mensile realmente applicati.
  */
 export function creditsExhaustedMessage(plan?: string | null): string {
+  if (!isPaidPlan(plan)) {
+    return `Crediti esauriti. Hai usato i ${getPlanLimit(plan)} crediti di prova: passa a un piano a pagamento per continuare.`;
+  }
   return `Crediti esauriti. Il piano ${getPlanName(plan)} include ${getPlanLimit(plan)} crediti al mese: passa a un piano superiore o attendi il rinnovo mensile.`;
 }
 

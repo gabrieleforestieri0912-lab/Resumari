@@ -1,14 +1,7 @@
 import { NextResponse } from 'next/server';
-import Stripe from 'stripe';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-import { setPlanCredits } from '@/lib/credits';
-
-let stripe: Stripe | null = null;
-if (process.env.STRIPE_SECRET_KEY) {
-  stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: '2024-12-18.acacia' as any,
-  });
-}
+import { getPlanLimit, nextMonthlyRenewal } from '@/lib/credits';
+import { findSubscription, isLiveSubscription, stripe } from '@/lib/stripe';
 
 // Plan is passed through the checkout `subscription_data.metadata`; fall back to
 // the product name for subscriptions created before that was added.
@@ -27,8 +20,64 @@ function planFromSubscription(subscription: any): string {
   return 'pro';
 }
 
+/** Supabase non lancia sugli errori: qui sì, così Stripe riprova l'evento. */
+async function updateUser(values: Record<string, unknown>, column: 'id' | 'stripe_subscription_id', value: string) {
+  const { error } = await getServiceClient()
+    .from(TABLES.USERS)
+    .update({ ...values, updated_at: new Date().toISOString() })
+    .eq(column, value);
+  if (error) throw error;
+}
+
+/**
+ * Attiva il piano di un abbonamento pagato e ricarica i crediti.
+ *
+ * Se l'utente ne aveva un altro (cambio piano, doppio acquisto) lo disdice
+ * subito: la parte non goduta diventa credito Stripe per i prossimi addebiti.
+ * La disdetta viene prima del salvataggio: se fallisce, Stripe riprova e
+ * l'id del vecchio abbonamento non è andato perso.
+ */
+async function activateSubscription(subscriptionId: string, fallbackUserId?: string) {
+  const subscription = await findSubscription(stripe!, subscriptionId);
+  if (!subscription || !['active', 'trialing'].includes(subscription.status)) return;
+  const userId = subscription.metadata?.userId || fallbackUserId;
+  if (!userId) return;
+
+  const { data: user, error } = await getServiceClient()
+    .from(TABLES.USERS)
+    .select('stripe_subscription_id')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!user) {
+    console.error(`Abbonamento ${subscriptionId} pagato da un utente inesistente`);
+    return;
+  }
+
+  if (user.stripe_subscription_id && user.stripe_subscription_id !== subscription.id) {
+    const previous = await findSubscription(stripe!, user.stripe_subscription_id);
+    if (previous && isLiveSubscription(previous)) {
+      await stripe!.subscriptions.cancel(previous.id, { prorate: true, invoice_now: true });
+    }
+  }
+
+  const plan = planFromSubscription(subscription);
+  const annual = subscription.items.data[0]?.price.recurring?.interval === 'year';
+  await updateUser(
+    {
+      plan,
+      stripe_subscription_id: subscription.id,
+      credits: getPlanLimit(plan),
+      credits_renew_at: annual ? nextMonthlyRenewal(new Date()).toISOString() : null,
+    },
+    'id',
+    userId,
+  );
+}
+
 export async function POST(request: Request) {
-  if (!stripe) {
+  // Senza segreto la firma non prova nulla: chiunque potrebbe attivarsi un piano.
+  if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) {
     return NextResponse.json(
       { message: 'Stripe non configurato' },
       { status: 500 }
@@ -51,7 +100,7 @@ export async function POST(request: Request) {
     event = stripe.webhooks.constructEvent(
       body,
       signature,
-      process.env.STRIPE_WEBHOOK_SECRET || ''
+      process.env.STRIPE_WEBHOOK_SECRET
     );
   } catch (err: any) {
     console.error('Webhook signature verification failed:', err.message);
@@ -62,95 +111,45 @@ export async function POST(request: Request) {
   }
 
   try {
-    const client = getServiceClient();
     switch (event.type) {
       case 'checkout.session.completed': {
         const session = event.data.object as any;
-        const userId = session.metadata?.userId;
-        const plan = session.metadata?.plan;
-
-        if (userId && plan) {
-          await client
-            .from(TABLES.USERS)
-            .update({
-              plan: plan,
-              stripe_subscription_id: session.subscription,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', userId);
-          // Grant the full monthly credit pool on activation.
-          await setPlanCredits(userId, plan);
-          console.log(`User ${userId} upgraded to ${plan} — credits granted`);
-        }
+        if (session.subscription) await activateSubscription(session.subscription, session.metadata?.userId);
         break;
       }
 
       case 'invoice.paid': {
-        // Fires on the first invoice AND at every monthly renewal. Resetting to
-        // the plan limit is idempotent, so granting twice at checkout (also via
-        // checkout.session.completed) is harmless — it simply re-sets the pool.
+        // Prima fattura e rinnovi. Le altre (es. il conguaglio di un cambio
+        // piano) non devono ricaricare i crediti.
         const invoice = event.data.object as any;
-        if (!invoice.subscription) break;
-
-        try {
-          const subscription = await stripe.subscriptions.retrieve(invoice.subscription);
-          const userId = subscription.metadata?.userId;
-          const plan = planFromSubscription(subscription);
-          if (userId && plan && plan !== 'free') {
-            await setPlanCredits(userId, plan);
-            await client
-              .from(TABLES.USERS)
-              .update({
-                plan,
-                stripe_subscription_id: subscription.id,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('id', userId);
-            console.log(`Monthly credits reset for user ${userId} (${plan})`);
-          }
-        } catch (err) {
-          console.error('Failed to reset credits on invoice.paid:', err);
-        }
+        if (!['subscription_create', 'subscription_cycle'].includes(invoice.billing_reason)) break;
+        // Dalle API 2025-03-31 l'abbonamento è dentro `parent`.
+        const subscription = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
+        if (subscription) await activateSubscription(subscription);
         break;
       }
 
+      // Il filtro è sull'abbonamento attuale: gli eventi di uno vecchio, già
+      // sostituito, non toccano il piano nuovo.
       case 'customer.subscription.updated': {
         const subscription = event.data.object as any;
-        const userId = subscription.metadata?.userId;
-
-        if (userId) {
-          const status = subscription.status;
-          const plan = status === 'active' ? planFromSubscription(subscription) : 'free';
-
-          await client
-            .from(TABLES.USERS)
-            .update({
-              plan: plan,
-              stripe_subscription_id: subscription.id,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', userId);
-          console.log(`Subscription for user ${userId} → ${plan}`);
-        }
+        const active = ['active', 'trialing'].includes(subscription.status);
+        await updateUser(
+          { plan: active ? planFromSubscription(subscription) : 'free' },
+          'stripe_subscription_id',
+          subscription.id,
+        );
         break;
       }
 
       case 'customer.subscription.deleted': {
+        // I crediti già pagati restano; il piano torna gratuito.
         const subscription = event.data.object as any;
-        const userId = subscription.metadata?.userId;
-
-        if (userId) {
-          await client
-            .from(TABLES.USERS)
-            .update({
-              plan: 'free',
-              stripe_subscription_id: null,
-              updated_at: new Date().toISOString(),
-            })
-            .eq('id', userId);
-          // Credits already paid for are kept; the plan simply drops to free.
-          console.log(`User ${userId} subscription cancelled`);
-        }
+        await updateUser(
+          { plan: 'free', stripe_subscription_id: null, credits_renew_at: null },
+          'stripe_subscription_id',
+          subscription.id,
+        );
         break;
       }
 

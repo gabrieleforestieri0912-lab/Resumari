@@ -3,6 +3,7 @@ import { getServiceClient, TABLES } from '@/lib/supabase';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { toPublicUser } from '@/lib/public-user';
+import { findSubscription, isLiveSubscription, stripe } from '@/lib/stripe';
 
 /**
  * Endpoint API per la gestione del profilo utente.
@@ -82,11 +83,19 @@ export async function DELETE(request: Request) {
   }
 
   try {
+    // Prima si ferma l'addebito: senza account nessuno potrebbe più disdire.
+    if (user.stripe_subscription_id) {
+      if (!stripe) throw new Error('Stripe non configurato: impossibile disdire l\'abbonamento');
+      const subscription = await findSubscription(stripe, user.stripe_subscription_id);
+      if (subscription && isLiveSubscription(subscription)) await stripe.subscriptions.cancel(subscription.id);
+    }
+
     const client = getServiceClient();
-    await client
+    const { error } = await client
       .from(TABLES.USERS)
       .delete()
       .eq('id', user.id);
+    if (error) throw error;
 
     return NextResponse.json({ message: 'Account eliminato con successo' });
   } catch (error) {

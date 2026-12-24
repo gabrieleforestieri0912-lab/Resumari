@@ -16,6 +16,8 @@ export type User = {
   plan: string
   locale?: string | null
   stripe_subscription_id?: string | null
+  /** Prossima ricarica mensile dei piani annuali (null per tutti gli altri). */
+  credits_renew_at?: string | null
   reset_token?: string | null
   reset_token_expiry?: number | null
   created_at: string

@@ -1,4 +1,5 @@
 import { getServiceClient, TABLES } from '@/lib/supabase'
+import type { User } from '@/lib/types'
 import { getPlanLimit } from '@/lib/plans'
 
 // Catalogo dei piani (limiti, nomi, utilizzo) in `@/lib/plans`, così anche i
@@ -18,7 +19,8 @@ export {
 
 // Credits are consumed by transcriptions and AI chat, and are reset to the full
 // pool at every subscription renewal (see the `invoice.paid` handler in
-// /api/webhooks/stripe).
+// /api/webhooks/stripe). I piani annuali pagano una volta l'anno: tra un
+// pagamento e l'altro la ricarica mensile la fa `renewCreditsIfDue`.
 
 import { CREDIT_COSTS } from '@/lib/plans'
 
@@ -76,11 +78,34 @@ export async function deductCredits(
   return null
 }
 
-/** Grants (or resets) the full monthly credit pool for a plan. */
-export async function setPlanCredits(userId: string, plan: string): Promise<void> {
-  const client = getServiceClient()
-  await client
+/** Stessa ora del mese successivo a `from`. */
+export function nextMonthlyRenewal(from: Date): Date {
+  const next = new Date(from)
+  next.setUTCMonth(next.getUTCMonth() + 1)
+  return next
+}
+
+/**
+ * Ricarica i crediti di un piano annuale se è passato un mese. Il filtro sulla
+ * scadenza letta fa sì che due richieste parallele ricarichino una volta sola.
+ */
+export async function renewCreditsIfDue<T extends User>(user: T): Promise<T> {
+  const due = user.credits_renew_at
+  const now = new Date()
+  if (!due || new Date(due) > now) return user
+
+  let next = nextMonthlyRenewal(new Date(due))
+  while (next <= now) next = nextMonthlyRenewal(next)
+
+  const renewed = { credits: getPlanLimit(user.plan), credits_renew_at: next.toISOString() }
+  const { error } = await getServiceClient()
     .from(TABLES.USERS)
-    .update({ credits: getPlanLimit(plan), updated_at: new Date().toISOString() })
-    .eq('id', userId)
+    .update({ ...renewed, updated_at: now.toISOString() })
+    .eq('id', user.id)
+    .eq('credits_renew_at', due)
+  if (error) {
+    console.error('Ricarica mensile dei crediti non riuscita:', error)
+    return user
+  }
+  return { ...user, ...renewed }
 }

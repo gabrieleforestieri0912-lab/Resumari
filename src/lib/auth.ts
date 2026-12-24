@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { getServiceClient, TABLES } from '@/lib/supabase';
+import { renewCreditsIfDue } from '@/lib/credits';
 import { isSessionCurrent, verifySessionToken } from '@/lib/session-token';
 import type { User } from '@/lib/types';
 
@@ -23,7 +24,7 @@ export async function getAuthenticatedUser(request: Request): Promise<(User & { 
         .eq('id', session.user.id)
         .single();
       if (user && isSessionCurrent(session.pv, user)) {
-        return user as User & { id: string };
+        return await renewCreditsIfDue(user as User & { id: string });
       }
     }
   } catch (e) {
@@ -42,7 +43,7 @@ export async function getAuthenticatedUser(request: Request): Promise<(User & { 
           .eq('id', decoded.userId)
           .single();
         if (user && isSessionCurrent(decoded.pv, user)) {
-          return user as User & { id: string };
+          return await renewCreditsIfDue(user as User & { id: string });
         }
       }
     }
