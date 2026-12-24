@@ -121,7 +121,31 @@ export function aiErrorMessage(
 export type CompletionOptions = {
   /** `reasoning_effort` dei modelli compatibili con OpenAI (impegno scelto in chat). */
   reasoningEffort?: 'low' | 'medium' | 'high';
+  /** Per le richieste facoltative: se l'AI è occupata fallisce subito, senza coda. */
+  noQueue?: boolean;
 };
+
+// Con i 120s di timeout della risposta resta sotto i 300s della funzione Vercel.
+const QUEUE_MAX_MS = 90_000;
+
+/**
+ * xKiro limita le richieste contemporanee per account (2 sul piano gratuito) e
+ * alle altre risponde 429: qui aspettano che si liberi un posto.
+ * shortcut: nessun ordine di arrivo, serve una coda vera se le attese diventano la norma.
+ */
+async function withQueue<T>(run: () => Promise<T>, noQueue = false): Promise<T> {
+  const deadline = Date.now() + QUEUE_MAX_MS;
+  for (;;) {
+    try {
+      return await run();
+    } catch (error) {
+      const busy = (error as { code?: unknown } | null)?.code === 'concurrency_limit_exceeded';
+      if (!busy || noQueue || Date.now() >= deadline) throw error;
+      // Attesa variabile: chi è in coda non riprova tutto nello stesso istante.
+      await new Promise((resolve) => setTimeout(resolve, 2000 + Math.random() * 2000));
+    }
+  }
+}
 
 export async function generateChatCompletion(
   messages: ChatMessage[],
@@ -130,12 +154,12 @@ export async function generateChatCompletion(
 ) {
   try {
     const validatedModel = validateModelPrefix(model);
-    const response = await getXkiro().chat.completions.create({
+    const response = await withQueue(() => getXkiro().chat.completions.create({
       model: validatedModel,
       messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
       temperature: 0.7,
       ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
-    });
+    }), options.noQueue);
     return response.choices[0]?.message?.content ?? '';
   } catch (error) {
     console.error('Error in generateChatCompletion:', error);
@@ -155,13 +179,13 @@ export async function* streamChatCompletion(
   options: CompletionOptions = {},
 ): AsyncGenerator<string> {
   const validatedModel = validateModelPrefix(model);
-  const stream = await getXkiro().chat.completions.create({
+  const stream = await withQueue(() => getXkiro().chat.completions.create({
     model: validatedModel,
     messages: messages as OpenAI.Chat.ChatCompletionMessageParam[],
     temperature: 0.7,
     stream: true,
     ...(options.reasoningEffort ? { reasoning_effort: options.reasoningEffort } : {}),
-  });
+  }), options.noQueue);
 
   for await (const chunk of stream) {
     const delta = chunk.choices?.[0]?.delta?.content;
