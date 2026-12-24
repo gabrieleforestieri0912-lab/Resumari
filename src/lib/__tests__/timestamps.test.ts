@@ -335,6 +335,11 @@ describe('trascrizioni utilizzabili', () => {
     expect(hasSpeech(null)).toBe(false)
   })
 
+  it('parole ripetute sulla musica non sono parlato', () => {
+    const heat = Array.from({ length: 20 }, (_, i) => ({ text: 'Heat. Heat. [music]', time: i * 20 }))
+    expect(hasSpeech([...heat, { text: 'up here. [music]', time: 500 }])).toBe(false)
+  })
+
   it('accetta dal client solo segmenti validi, anche come JSON', () => {
     const good = { text: 'benvenuti in questo video', time: 3, duration: 2 }
     expect(parseClientTranscript([good, { text: 1, time: 0 }, { text: 'senza tempo' }, null])).toEqual([good])
@@ -347,5 +352,48 @@ describe('trascrizioni utilizzabili', () => {
     expect(detectLanguage('la estrella es una región del espacio con una gravedad que no deja escapar la luz y los planetas')).toBeNull()
     expect(detectLanguage('la lumière est une forme de énergie et les étoiles sont dans le ciel pour nous')).toBeNull()
     expect(detectLanguage('la luce non riesce a uscire perché la gravità del buco nero è molto forte')).toBe('it')
+  })
+})
+
+describe('frase citata dentro un blocco da 15 secondi', () => {
+  const zoo: TimedSegment[] = [
+    { time: 1.2, text: 'All right, so here we are, in front of the elephants' },
+    { time: 5.3, text: 'the cool thing about these guys is that they have really...' },
+    { time: 7.9, text: 'really really long trunks' },
+    { time: 12.6, text: "and that's cool" },
+  ]
+
+  it('il link va al secondo della frase, non all’inizio del blocco', () => {
+    const out = alignTimestampsInMarkdown(
+      'Il video parla di elefanti e della loro proboscide, che per il narratore è molto lunga.\n' +
+        '- [0:01 All right, so here we are]: apertura.\n' +
+        '- [0:01 about these guys is that they have really]: osservazione.\n' +
+        '- [0:01 really really long trunks and that\'s cool]: conclusione.',
+      zoo,
+    )
+    expect(out).toContain('[0:01 All right')
+    expect(out).toContain('[0:05 about these guys')
+    expect(out).toContain('[0:07 really really long')
+  })
+
+  it('vale anche se la citazione è dopo la parentesi', () => {
+    expect(alignTimestampsInMarkdown('- [0:01] the cool thing about these guys: osservazione.', zoo))
+      .toBe('- [0:05] the cool thing about these guys: osservazione.')
+  })
+
+  it('riconosce anche una citazione accorciata, in un’altra lingua', () => {
+    const es: TimedSegment[] = [
+      { time: 99, text: 'el corazón de los agujeros negros.' },
+      { time: 104, text: 'Durante décadas nadie supo responder.' },
+      { time: 111, text: 'Recién en 1965 el físico Roger Penrose logró demostrar matemáticamente que' },
+      { time: 116, text: 'las singularidades no solo son posibles' },
+    ]
+    expect(alignTimestampsInMarkdown('[1:39 Penrose logró demostrar matemáticamente las singularidades]', es))
+      .toBe('[1:51 Penrose logró demostrar matemáticamente las singularidades]')
+  })
+
+  it('se la frase si ripete vince quella più vicina al tempo citato', () => {
+    const chorus = [10, 50, 90].map((time) => ({ time, text: 'never gonna give you up' }))
+    expect(alignTimestampsInMarkdown('[0:48 Never gonna give you up]', chorus)).toBe('[0:50 Never gonna give you up]')
   })
 })

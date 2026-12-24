@@ -25,12 +25,20 @@ const MIN_SPOKEN_LETTERS = 12;
 /** Limite sui segmenti accettati dal client: un video di 10 ore ne ha circa 20.000. */
 const MAX_CLIENT_SEGMENTS = 30000;
 
-/** `false` se la trascrizione ha solo indicazioni come "[Musica]" o "♪". */
+/**
+ * `false` se la trascrizione ha solo indicazioni come "[Musica]" o "♪". Le parole
+ * ripetute contano una volta: sulla musica i sottotitoli automatici scrivono "Heat. Heat.".
+ */
 export function hasSpeech(segments: TimedSegment[] | null | undefined): boolean {
+  const words = new Set<string>();
   let letters = 0;
   for (const s of segments || []) {
-    letters += (s.text.replace(/\[[^\]]*\]|\([^)]*\)/g, "").match(/\p{L}/gu) || []).length;
-    if (letters >= MIN_SPOKEN_LETTERS) return true;
+    for (const word of s.text.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").toLowerCase().match(/\p{L}+/gu) || []) {
+      if (words.has(word)) continue;
+      words.add(word);
+      letters += word.length;
+      if (letters >= MIN_SPOKEN_LETTERS) return true;
+    }
   }
   return false;
 }
@@ -492,7 +500,9 @@ export const TS_PROMPT_RULES =
   '\nI timestamp sono parte della trascrizione: ogni riga è preceduta dal suo tempo reale [MM:SS]. ' +
   'Puoi citare SOLO tempi che compaiono già in quelle righe: non inventarli, non arrotondarli, non stimarli dal punto del video.' +
   ' Se la riga non indica chiaramente quando inizia quanto stai descrivendo, scrivi il momento solo per i passaggi di cui sei sicuro.' +
-  ' Meglio nessun timestamp che uno sbagliato: un link che porta nel punto sbagliato fa perdere tempo alla persona che legge.';
+  ' Meglio nessun timestamp che uno sbagliato: un link che porta nel punto sbagliato fa perdere tempo alla persona che legge.' +
+  '\nDel video conosci SOLO titolo, canale e trascrizione: non vedi le immagini. Non descrivere inquadrature, luoghi, gesti, aspetto o toni di voce, e non aggiungere trama, date o fatti che ricordi da altre fonti, nemmeno se il video è famoso.' +
+  ' Se la trascrizione è breve, la risposta dev\u2019essere breve: questa regola vale più di qualsiasi lunghezza minima o numero di timestamp richiesto.';
 
 /**
  * Istruzioni aggiuntive quando l'utente chiede DOVE nel video si parla di
@@ -564,6 +574,51 @@ function snapToSegmentStart(index: TranscriptIndex, seconds: number): number {
     }
   }
   return Math.max(0, Math.floor(segments[found]?.time ?? seconds));
+}
+
+/** Parole consecutive in comune perché un'etichetta sia una citazione della trascrizione. */
+const MIN_QUOTE_WORDS = 3;
+/** Quota di parole che bastano per riconoscere una citazione accorciata. */
+const NEAR_QUOTE_COVERAGE = 0.75;
+/** Quanto può distare la citazione dal tempo scritto dal modello. */
+const QUOTE_RADIUS_SECONDS = 60;
+
+/**
+ * Inizio del segmento in cui viene detta la frase citata in `label`, il più
+ * vicino a `seconds`. Il modello legge blocchi da 15 secondi e scrive l'inizio
+ * del blocco: qui si risale al secondo della frase, in qualunque lingua.
+ */
+function quotedSegmentStart(index: TranscriptIndex, label: string, seconds: number): number | null {
+  const quote = normalize(label).split(" ").filter(Boolean);
+  if (quote.length < MIN_QUOTE_WORDS) return null;
+  const words: { word: string; time: number }[] = [];
+  for (const s of index.segments) {
+    if (Math.abs(s.time - seconds) > QUOTE_RADIUS_SECONDS) continue;
+    for (const word of normalize(s.text).split(" ")) if (word) words.push({ word, time: s.time });
+  }
+  let best: number | null = null;
+  for (let i = 0; i + quote.length <= words.length; i++) {
+    if (!quote.every((w, k) => words[i + k].word === w)) continue;
+    if (best === null || Math.abs(words[i].time - seconds) < Math.abs(best - seconds)) best = words[i].time;
+  }
+  if (best !== null) return Math.floor(best);
+
+  // Citazione accorciata dal modello: quasi tutte le sue parole in due segmenti di fila.
+  const target = [...new Set(tokenize(label))];
+  if (target.length < MIN_QUOTE_WORDS) return null;
+  let bestRank = -1;
+  index.segments.forEach((s, i) => {
+    if (Math.abs(s.time - seconds) > QUOTE_RADIUS_SECONDS) return;
+    const own = target.filter((t) => index.segmentTokens[i].includes(t)).length;
+    const pair = target.filter((t) => index.segmentTokens[i].includes(t) || index.segmentTokens[i + 1]?.includes(t)).length;
+    if (own === 0 || pair / target.length < NEAR_QUOTE_COVERAGE) return;
+    const rank = pair + own / (target.length + 1);
+    if (rank > bestRank) {
+      bestRank = rank;
+      best = s.time;
+    }
+  });
+  return best === null ? null : Math.floor(best);
 }
 
 /** Copertura dei termini di `text` nelle finestre che contengono il secondo `seconds`. */
@@ -638,6 +693,11 @@ export function alignTimestampsInMarkdown(
     const render = (seconds: number) => `[${formatTimestamp(seconds)}${cleanLabel ? ` ${cleanLabel}` : ""}]`;
     const modelSeconds = parseTimeToSeconds(timeStr);
     const inVideo = modelSeconds !== null && modelSeconds <= end;
+    // A volte la citazione è dopo la parentesi: "[0:01] the cool thing about…".
+    const following = normalize(markdown.slice(offset + marker.length, offset + marker.length + 80).split("\n")[0]);
+    const quote = cleanLabel || following.split(" ").slice(0, 5).join(" ");
+    const quoted = inVideo ? quotedSegmentStart(index, quote, modelSeconds!) : null;
+    if (quoted !== null) return render(quoted);
     const query = plain(`${label} ${contextAround(markdown, offset, marker.length)}`);
 
     if (!comparable) {
