@@ -158,7 +158,7 @@ const errors = [
 const comparisons = [
   {
     name: "Resumari API",
-    tag: "Pay-as-you-go, nessun abbonamento",
+    tag: "Abbonamento mensile o annuale",
     credits: `${FREE_PLAN_CREDITS} crediti gratis`,
   },
   {
@@ -178,7 +178,7 @@ const comparisons = [
 const faqs = [
   {
     q: "Come funziona il pricing?",
-    a: `Ogni richiesta API costa ${API_CREDIT_COST} crediti. I crediti non scadono mai. Il piano Standard parte da ${STANDARD_PLAN_PRICE.toFixed(2).replace(".", ",")}€ per ${STANDARD_PLAN_CREDITS} crediti. Gli account gratuiti ricevono ${FREE_PLAN_CREDITS} crediti di prova.`,
+    a: `Ogni richiesta API costa ${API_CREDIT_COST} crediti. Il piano Standard costa ${STANDARD_PLAN_PRICE.toFixed(2).replace(".", ",")}€ al mese e include ${STANDARD_PLAN_CREDITS} crediti al mese. I piani a pagamento sono abbonamenti con rinnovo automatico, che puoi disdire dalle Impostazioni. A ogni ricarica mensile il saldo riparte da capo: i crediti non usati non si accumulano. Gli account gratuiti ricevono ${FREE_PLAN_CREDITS} crediti di prova, una sola volta.`,
   },
   {
     q: "Cosa include la risposta API?",
@@ -332,13 +332,12 @@ export default function ApiKeysPage() {
             Resumari API
           </h1>
           <p className="text-xl text-gray-500 dark:text-gray-400 font-semibold mb-3">
-            Estrazione bulk di trascrizioni. Nessun abbonamento mensile.
+            Estrazione bulk di trascrizioni, con crediti inclusi nel tuo piano.
           </p>
           <p className="text-gray-400 dark:text-gray-500 max-w-2xl mx-auto mb-10">
-            Molte API di trascrizione richiedono abbonamenti o sono limitate a
-            un video singolo. L&apos;API di Resumari estrae dozzine di
-            trascrizioni in una singola chiamata, con crediti pay-as-you-go che
-            non scadono mai.
+            Molte API di trascrizione sono limitate a un video singolo.
+            L&apos;API di Resumari estrae dozzine di trascrizioni in una singola
+            chiamata, con gli stessi crediti che usi per i video e la chat.
           </p>
 
           {/* API Key Generator */}
@@ -840,8 +839,8 @@ export default function ApiKeysPage() {
               },
               {
                 icon: Clock,
-                title: "Crediti che non scadono mai",
-                desc: `Compra un piano e usalo per settimane o mesi invece di impegnarti in un abbonamento ricorrente. Il piano Standard parte da ${STANDARD_PLAN_PRICE.toFixed(2).replace(".", ",")}€ per ${STANDARD_PLAN_CREDITS} crediti.`,
+                title: "Crediti ricaricati ogni mese",
+                desc: `Il piano Standard costa ${STANDARD_PLAN_PRICE.toFixed(2).replace(".", ",")}€ al mese e include ${STANDARD_PLAN_CREDITS} crediti, ricaricati ogni mese. Si rinnova da solo e lo disdici quando vuoi dalle Impostazioni.`,
               },
               {
                 icon: Terminal,
@@ -989,11 +988,11 @@ export default function ApiKeysPage() {
       <section className="py-20 px-4">
         <div className="max-w-2xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-gray-100 mb-4">
-            L&apos;unica API di trascrizione senza abbonamento mensile
+            Prova l&apos;API di trascrizione con i crediti gratuiti
           </h2>
           <p className="text-gray-500 dark:text-gray-400 mb-8">
-            Pay As You Go, nessun abbonamento di default. I crediti non scadono
-            mai.
+            Quando ti servono più crediti scegli un piano mensile o annuale, che
+            disdici quando vuoi.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             <button

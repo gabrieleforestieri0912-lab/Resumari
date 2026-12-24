@@ -9,7 +9,7 @@ Resumari aiuta professionisti, studenti e creator a risparmiare ore di visione e
 - **Nome**: Resumari
 - **Categoria**: strumento AI per produttività, riassunti video e analisi contenuti
 - **Lingua principale**: italiano (it-IT)
-- **Prezzi**: piano gratuito (10 crediti omaggio) e piani a pagamento (Standard €4.99, Pro Pack €7.99, Business €9.99 al mese)
+- **Prezzi**: piano gratuito (10 crediti omaggio) e piani a pagamento (Standard €2.99, Pro Pack €4.99, Business €7.99 al mese)
 - **Integrazioni**: estensione Chrome, server MCP (streamable HTTP), API REST pubblica
 
 ## Pagine principali

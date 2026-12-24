@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import {
   extractYouTubeVideoId,
@@ -71,6 +72,13 @@ describe('plans & credits logic', () => {
     expect(getPlanName('pro')).toBe('Pro Pack')
     expect(getPlanPrice('standard', 'monthly')).toBe(2.99)
     expect(getPlanPrice('standard', 'annual')).toBe(23.9)
+  })
+
+  it('public/llms.txt riporta i prezzi del catalogo', () => {
+    const llms = readFileSync('public/llms.txt', 'utf8')
+    for (const [plan, { monthly }] of Object.entries(PLAN_PRICES)) {
+      expect(llms).toContain(`${getPlanName(plan)} €${monthly.toFixed(2)}`)
+    }
   })
 
   it('applica lo stesso sconto annuale a tutti i piani, come mostrato nella pagina prezzi', () => {
