@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServiceClient, TABLES } from '@/lib/supabase';
 import { rateLimit, getClientIp } from '@/lib/rate-limit';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { toPublicUser } from '@/lib/public-user';
 
 /**
  * Endpoint API per la gestione del profilo utente.
@@ -18,9 +19,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    // Rimuove la password dai dati restituiti per motivi di sicurezza
-    const { password: _, ...userWithoutPassword } = user;
-    return NextResponse.json({ ...userWithoutPassword, id: user.id });
+    return NextResponse.json(toPublicUser(user));
   } catch (error) {
     console.error('Get profile error:', error);
     return NextResponse.json({ message: 'Errore nel recupero profilo' }, { status: 500 });
@@ -66,8 +65,7 @@ export async function PUT(request: Request) {
       return NextResponse.json({ message: 'Utente non trovato' }, { status: 404 });
     }
 
-    const { password: _, ...userWithoutPassword } = updatedUser;
-    return NextResponse.json({ ...userWithoutPassword, id: updatedUser.id });
+    return NextResponse.json(toPublicUser(updatedUser));
   } catch (error) {
     console.error('Update profile error:', error);
     return NextResponse.json({ message: 'Errore nell\'aggiornamento profilo' }, { status: 500 });

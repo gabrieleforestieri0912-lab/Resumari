@@ -57,6 +57,26 @@ describe('POST /api/ai/suggestions', () => {
   })
 })
 
+describe('limiti dei suggerimenti', () => {
+  it('oltre 60 richieste in un\'ora risponde con le domande fisse senza chiamare l\'AI', async () => {
+    const headers = { 'x-forwarded-for': '10.9.8.7' }
+    aiMocks.generateChatCompletion.mockResolvedValue('Una domanda generata dall\'AI?')
+    for (let i = 0; i < 60; i++) await POST(mockPostRequest({ type: 'chat' }, headers))
+    aiMocks.generateChatCompletion.mockClear()
+    const res = await POST(mockPostRequest({ type: 'chat' }, headers))
+    expect((await res.json()).suggestions).toHaveLength(5)
+    expect(aiMocks.generateChatCompletion).not.toHaveBeenCalled()
+  })
+
+  it('titolo e contesto restano fuori dal prompt di sistema', async () => {
+    aiMocks.generateChatCompletion.mockClear()
+    await POST(mockPostRequest({ type: 'chat', videoTitle: 'TITOLO-X', context: 'CONTESTO-X' }))
+    const [messages] = aiMocks.generateChatCompletion.mock.calls[0]
+    expect(messages[0].content).not.toMatch(/TITOLO-X|CONTESTO-X/)
+    expect(messages[1].content).toMatch(/TITOLO-X[\s\S]*CONTESTO-X/)
+  })
+})
+
 describe('GET /api/health', () => {
   it('200 con tutte le env critiche presenti', async () => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x.supabase.co')

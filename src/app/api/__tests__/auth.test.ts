@@ -38,7 +38,9 @@ function setUsersTable(usersResult: any, insertResult?: any) {
     return b
   }
   let mode: 'select' | 'insert' = 'select'
-  const from = vi.fn(() => {
+  const from = vi.fn((table: string) => {
+    // Il limite sui tentativi ripiega in memoria: qui interessa solo `users`.
+    if (table === 'rate_limits') throw new Error('tabella assente')
     // la prima catena di ogni request è la select di esistenza, la seconda l'insert
     if (mode === 'select') {
       mode = 'insert'
@@ -79,6 +81,37 @@ describe('POST /api/auth/register', () => {
   })
 })
 
+describe('limiti sul login', () => {
+  it('429 dopo 10 tentativi sulla stessa email dallo stesso IP', async () => {
+    const addr = ip()
+    const attempt = () => {
+      setUsersTable({ data: null })
+      return loginPOST(mockPostRequest({ email: 'bersaglio@x.it', password: 'prova' }, { 'x-forwarded-for': addr }))
+    }
+    for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(401)
+    expect((await attempt()).status).toBe(429)
+  })
+
+  it('vale anche per il login NextAuth usato dal sito', async () => {
+    const { authOptions } = await import('@/app/api/auth/[...nextauth]/route')
+    const authorize = (authOptions.providers[1] as any).options.authorize
+    const req = { headers: { 'x-forwarded-for': ip() } }
+    const attempt = () => {
+      setUsersTable({ data: null })
+      return authorize({ email: 'nextauth@x.it', password: 'prova' }, req)
+    }
+    for (let i = 0; i < 10; i++) expect(await attempt()).toBeNull()
+    await expect(attempt()).rejects.toThrow(/Troppi tentativi/)
+  })
+
+  it('la registrazione rifiuta password sotto i 6 caratteri', async () => {
+    const res = await registerPOST(
+      mockPostRequest({ email: 'corta@x.it', password: '12345' }, { 'x-forwarded-for': ip() }),
+    )
+    expect((await res.json()).code).toBe('WEAK_PASSWORD')
+  })
+})
+
 describe('POST /api/auth/login', () => {
   it('401 con utente sconosciuto', async () => {
     setUsersTable({ data: null })
@@ -107,13 +140,14 @@ describe('POST /api/auth/login', () => {
 
   it('200 con credenziali corrette: token firmato e niente password', async () => {
     const hash = await bcrypt.hash('corretta123', 4)
-    setUsersTable({ data: { id: 'u1', email: 'a@b.c', name: 'A', credits: 7, plan: 'free', password: hash } })
+    setUsersTable({ data: { id: 'u1', email: 'a@b.c', name: 'A', credits: 7, plan: 'free', password: hash, reset_token: 'segreto' } })
     const res = await loginPOST(
       mockPostRequest({ email: 'A@B.C', password: 'corretta123' }, { 'x-forwarded-for': ip() }),
     )
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.user.password).toBeUndefined()
+    expect(body.user.reset_token).toBeUndefined()
     expect(body.user.credits).toBe(7)
     const decoded = jwt.verify(body.token, process.env.JWT_SECRET!) as any
     expect(decoded.email).toBe('a@b.c')

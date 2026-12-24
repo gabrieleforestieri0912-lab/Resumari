@@ -1,16 +1,17 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { limitBy, getClientIp } from '@/lib/rate-limit';
+import { passwordFingerprint, signSessionToken } from '@/lib/session-token';
+import { toPublicUser } from '@/lib/public-user';
 import { getPlanLimit } from '@/lib/credits';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const { success } = rateLimit(ip);
+  const { success } = await limitBy(`register:${ip}`, 20, 60 * 60 * 1000);
 
   if (!success) {
     return NextResponse.json(
@@ -25,6 +26,13 @@ export async function POST(request: Request) {
     if (!email || !password) {
       return NextResponse.json(
         { message: 'Email e password sono obbligatori', code: 'MISSING_FIELDS' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { message: 'La password deve avere almeno 6 caratteri', code: 'WEAK_PASSWORD' },
         { status: 400 }
       );
     }
@@ -80,17 +88,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const token = jwt.sign(
-      { userId: newUser.id, email: newUser.email },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    const { password: _, ...userWithoutPassword } = newUser;
+    const token = signSessionToken(newUser, passwordFingerprint(newUser.password));
 
     return NextResponse.json({
       token,
-      user: { ...userWithoutPassword, id: newUser.id }
+      user: toPublicUser(newUser)
     });
   } catch (error) {
     console.error('Registration error:', error);

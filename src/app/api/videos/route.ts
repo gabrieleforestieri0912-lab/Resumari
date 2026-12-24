@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { getAuthenticatedUser } from '@/lib/auth';
+import { limitBy } from '@/lib/rate-limit';
 
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
 
@@ -21,6 +23,16 @@ const CHANNEL_SLUG_TO_ID: Record<string, string> = {
  * Accetta un parametro query 'channel' (nome del canale o slug).
  */
 export async function GET(request: Request) {
+  // La quota YouTube è unica per tutto il sito: serve il login e un limite per utente.
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
+    return NextResponse.json({ message: "Non autorizzato" }, { status: 401 });
+  }
+  const { success } = await limitBy(`youtube:${user.id}`, 60, 60 * 60 * 1000);
+  if (!success) {
+    return NextResponse.json({ message: "Troppe richieste. Riprova più tardi." }, { status: 429 });
+  }
+
   const { searchParams } = new URL(request.url);
   const channelName = searchParams.get('channel');
 

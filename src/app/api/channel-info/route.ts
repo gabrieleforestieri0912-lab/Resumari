@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth";
+import { limitBy } from "@/lib/rate-limit";
 
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || "";
 
@@ -10,6 +12,16 @@ const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || "";
  * Richiede il parametro query 'channelId'.
  */
 export async function GET(request: Request) {
+  // La quota YouTube è unica per tutto il sito: serve il login e un limite per utente.
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
+    return NextResponse.json({ message: "Non autorizzato" }, { status: 401 });
+  }
+  const { success } = await limitBy(`youtube:${user.id}`, 60, 60 * 60 * 1000);
+  if (!success) {
+    return NextResponse.json({ message: "Troppe richieste. Riprova più tardi." }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const channelId = searchParams.get("channelId");
@@ -24,7 +36,7 @@ export async function GET(request: Request) {
     }
 
     // 1. Recupero informazioni generali del canale tramite API di YouTube
-    const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&id=${channelId}&key=${YOUTUBE_API_KEY}`;
+    const channelUrl = `https://www.googleapis.com/youtube/v3/channels?part=snippet,contentDetails&id=${encodeURIComponent(channelId)}&key=${YOUTUBE_API_KEY}`;
     const channelRes = await fetch(channelUrl);
     const channelData = await channelRes.json();
 

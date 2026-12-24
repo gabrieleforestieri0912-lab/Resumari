@@ -1,28 +1,10 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-function getUserFromToken(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.split(' ')[1];
-  try {
-    if (!JWT_SECRET) return null;
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded;
-  } catch {
-    return null;
-  }
-}
+import { getAuthenticatedUser } from '@/lib/auth';
 
 export async function GET(request: Request) {
-  const decoded = getUserFromToken(request);
-  if (!decoded) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
     return NextResponse.json({ message: 'Non autorizzato' }, { status: 401 });
   }
 
@@ -31,7 +13,7 @@ export async function GET(request: Request) {
     const { data: chats } = await client
       .from(TABLES.CHATS)
       .select()
-      .eq('user_id', decoded.userId)
+      .eq('user_id', user.id)
       .order('updated_at', { ascending: false });
 
     // Clients consume a camelCase shape (chat page, dashboard); keep the raw
@@ -52,8 +34,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const decoded = getUserFromToken(request);
-  if (!decoded) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
     return NextResponse.json({ message: 'Non autorizzato' }, { status: 401 });
   }
 
@@ -65,7 +47,7 @@ export async function POST(request: Request) {
     }
 
     const chatData = {
-      user_id: decoded.userId,
+      user_id: user.id,
       chat_id: chatId,
       title: title || 'Nuova Conversazione',
       messages: messages || [],
@@ -78,7 +60,7 @@ export async function POST(request: Request) {
     const { data: existingChat } = await client
       .from(TABLES.CHATS)
       .select('id')
-      .eq('user_id', decoded.userId)
+      .eq('user_id', user.id)
       .eq('chat_id', chatId)
       .single();
 

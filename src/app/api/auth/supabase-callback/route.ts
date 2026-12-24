@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import { getPlanLimit } from '@/lib/credits';
 import { getServiceClient, TABLES } from '@/lib/supabase';
+import { passwordFingerprint, signSessionToken } from '@/lib/session-token';
+import { toPublicUser } from '@/lib/public-user';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -54,6 +55,16 @@ export async function POST(request: Request) {
       .eq('email', email)
       .single();
 
+    // La registrazione con password non verifica l'email: collegare Google a un
+    // account simile lo lascerebbe accessibile anche a chi l'ha creato. NextAuth
+    // applica la stessa regola (OAuthAccountNotLinked).
+    if (user?.password && user.provider !== 'google') {
+      return NextResponse.json(
+        { message: 'Esiste già un account con questa email. Accedi con la password o reimpostala.' },
+        { status: 409 }
+      );
+    }
+
     if (user) {
       // L'utente esiste già: aggiorna le informazioni provenienti dal provider (Google)
       await client
@@ -90,18 +101,11 @@ export async function POST(request: Request) {
     }
 
     // Genera un token JWT per mantenere l'utente autenticato nell'applicazione
-    const token = jwt.sign(
-      { userId: user.id, email: user.email },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    // Rimuove la password (se presente) prima di restituire l'utente
-    const { password: _, ...userWithoutPassword } = user;
+    const token = signSessionToken(user, passwordFingerprint(user.password));
 
     return NextResponse.json({
       token,
-      user: { ...userWithoutPassword, id: user.id },
+      user: toPublicUser(user),
     });
   } catch (error) {
     console.error('Supabase callback error:', error);

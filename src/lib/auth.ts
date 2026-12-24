@@ -1,10 +1,8 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-import jwt from 'jsonwebtoken';
+import { isSessionCurrent, verifySessionToken } from '@/lib/session-token';
 import type { User } from '@/lib/types';
-
-const JWT_SECRET = process.env.JWT_SECRET;
 
 /**
  * Identifica e restituisce l'utente autenticato effettuando il controllo su due canali:
@@ -24,7 +22,7 @@ export async function getAuthenticatedUser(request: Request): Promise<(User & { 
         .select()
         .eq('id', session.user.id)
         .single();
-      if (user) {
+      if (user && isSessionCurrent(session.pv, user)) {
         return user as User & { id: string };
       }
     }
@@ -36,21 +34,15 @@ export async function getAuthenticatedUser(request: Request): Promise<(User & { 
   try {
     const authHeader = request.headers.get('authorization');
     if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.substring(7);
-      if (token && JWT_SECRET) {
-        // Verifica la validità del token utilizzando il segreto JWT
-        const decoded = jwt.verify(token, JWT_SECRET) as { userId?: string; id?: string };
-        const userId = decoded.userId || decoded.id;
-
-        if (userId) {
-          const { data: user } = await getServiceClient()
-            .from(TABLES.USERS)
-            .select()
-            .eq('id', userId)
-            .single();
-          if (user) {
-            return user as User & { id: string };
-          }
+      const decoded = verifySessionToken(authHeader.substring(7));
+      if (decoded) {
+        const { data: user } = await getServiceClient()
+          .from(TABLES.USERS)
+          .select()
+          .eq('id', decoded.userId)
+          .single();
+        if (user && isSessionCurrent(decoded.pv, user)) {
+          return user as User & { id: string };
         }
       }
     }

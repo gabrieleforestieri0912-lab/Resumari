@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import Stripe from 'stripe';
+import { getAuthenticatedUser } from '@/lib/auth';
 import { getPlanName, getPlanLimit, getPlanPrice, type BillingCycle } from '@/lib/plans';
 
-const JWT_SECRET = process.env.JWT_SECRET;
 let stripe: Stripe | null = null;
 if (process.env.STRIPE_SECRET_KEY) {
   stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
@@ -20,32 +19,9 @@ const PLAN_DATA: Record<string, { name: string; description: string }> = {
   business: { name: getPlanName('business'), description: 'Piano Business mensile' },
 };
 
-function getUserFromToken(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.split(' ')[1];
-  try {
-    if (!JWT_SECRET) return null;
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded;
-  } catch {
-    return null;
-  }
-}
-
 export async function POST(request: Request) {
-  if (!JWT_SECRET) {
-    return NextResponse.json(
-      { message: 'JWT non configurato' },
-      { status: 500 }
-    );
-  }
-
-  const decoded = getUserFromToken(request);
-  if (!decoded) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
     return NextResponse.json(
       { message: 'Non autorizzato' },
       { status: 401 }
@@ -96,7 +72,7 @@ export async function POST(request: Request) {
       success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://resumari.vercel.app'}/?success=true`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://resumari.vercel.app'}/?canceled=true`,
       metadata: {
-        userId: decoded.userId,
+        userId: user.id,
         plan,
         billingCycle: cycle,
       },
@@ -104,7 +80,7 @@ export async function POST(request: Request) {
       // webhook can attribute renewals and reset the monthly credit pool.
       subscription_data: {
         metadata: {
-          userId: decoded.userId,
+          userId: user.id,
           plan,
           billingCycle: cycle,
         },

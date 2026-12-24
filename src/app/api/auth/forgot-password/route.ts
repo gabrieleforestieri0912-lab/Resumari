@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getServiceClient, TABLES } from '@/lib/supabase';
 import { Resend } from 'resend';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { limitBy, getClientIp } from '@/lib/rate-limit';
+import { hashResetToken } from '@/lib/session-token';
 
 const RESET_TOKEN_EXPIRY = 3600000;
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const { success: rlSuccess } = rateLimit(ip);
+  const { success: rlSuccess } = await limitBy(`forgot:${ip}`, 20, 60 * 60 * 1000);
   if (!rlSuccess) {
     return NextResponse.json({ message: 'Troppe richieste. Riprova più tardi.' }, { status: 429 });
   }
@@ -21,6 +22,12 @@ export async function POST(request: Request) {
         { message: 'Email obbligatoria' },
         { status: 400 }
       );
+    }
+
+    // Vale anche per email senza account, così non rivela quali esistono.
+    const { success: emailAllowed } = await limitBy(`forgot-email:${email.toLowerCase()}`, 5, 60 * 60 * 1000);
+    if (!emailAllowed) {
+      return NextResponse.json({ message: 'Troppe richieste. Riprova più tardi.' }, { status: 429 });
     }
 
     const client = getServiceClient();
@@ -38,7 +45,7 @@ export async function POST(request: Request) {
       await client
         .from(TABLES.USERS)
         .update({
-          reset_token: resetToken,
+          reset_token: hashResetToken(resetToken),
           reset_token_expiry: resetTokenExpiry,
           updated_at: new Date().toISOString(),
         })

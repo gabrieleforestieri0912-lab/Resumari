@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { getClientIp, loginAllowed } from '@/lib/rate-limit';
+import { passwordFingerprint, signSessionToken } from '@/lib/session-token';
+import { toPublicUser } from '@/lib/public-user';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -13,17 +14,6 @@ const JWT_SECRET = process.env.JWT_SECRET;
  * Aspetta un JSON con i campi 'email' e 'password'.
  */
 export async function POST(request: Request) {
-  // Controllo rate limit per prevenire attacchi brute-force sul login
-  const ip = getClientIp(request.headers);
-  const { success } = rateLimit(ip);
-
-  if (!success) {
-    return NextResponse.json(
-      { message: 'Troppe richieste. Riprova più tardi.' },
-      { status: 429 }
-    );
-  }
-
   try {
     const { email, password } = await request.json();
 
@@ -31,6 +21,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { message: 'Email e password sono obbligatori' },
         { status: 400 }
+      );
+    }
+
+    // Limite sui tentativi per prevenire attacchi brute-force
+    if (!(await loginAllowed(email, getClientIp(request.headers)))) {
+      return NextResponse.json(
+        { message: 'Troppi tentativi di accesso. Riprova tra 15 minuti.' },
+        { status: 429 }
       );
     }
 
@@ -67,18 +65,11 @@ export async function POST(request: Request) {
     }
 
     // Generazione del token JWT con validità di 7 giorni
-    const token = jwt.sign(
-      { userId: user.id, email: user.email },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
-
-    // Rimuove la password dall'oggetto utente prima di restituirlo al client per sicurezza
-    const { password: _, ...userWithoutPassword } = user;
+    const token = signSessionToken(user, passwordFingerprint(user.password));
 
     return NextResponse.json({
       token,
-      user: { ...userWithoutPassword, id: user.id }
+      user: toPublicUser(user)
     });
   } catch (error) {
     console.error('Login error:', error);

@@ -1,11 +1,31 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { rateLimit, rateLimitAsync, getClientIp } from '@/lib/rate-limit'
+import { rateLimit, rateLimitAsync, limitBy, getClientIp } from '@/lib/rate-limit'
 
 function headersOf(entries: Record<string, string>): Headers {
   const h = new Headers()
   for (const [k, v] of Object.entries(entries)) h.set(k, v)
   return h
 }
+
+describe('limitBy', () => {
+  it('applica soglia e finestra della chiave', async () => {
+    vi.useFakeTimers()
+    try {
+      const hour = 60 * 60 * 1000
+      vi.setSystemTime(5_000_000)
+      expect((await limitBy('prova:a', 2, hour)).success).toBe(true)
+      expect((await limitBy('prova:a', 2, hour)).success).toBe(true)
+      expect((await limitBy('prova:a', 2, hour)).success).toBe(false)
+      expect((await limitBy('prova:b', 2, hour)).success).toBe(true)
+      vi.setSystemTime(5_000_000 + hour - 1)
+      expect((await limitBy('prova:a', 2, hour)).success).toBe(false)
+      vi.setSystemTime(5_000_000 + hour + 1)
+      expect((await limitBy('prova:a', 2, hour)).success).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
 
 describe('rateLimit (memory fallback)', () => {
   const ip = () => `10.0.0.${Math.floor(Math.random() * 200000)}`

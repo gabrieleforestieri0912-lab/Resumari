@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import { aiErrorMessage, generateChatCompletion, streamChatCompletion } from '@/lib/ai';
 import { createSseStream } from '@/lib/sse';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { limitBy, getClientIp } from '@/lib/rate-limit';
 import { extractYouTubeVideoId } from '@/lib/youtube-ids';
 import { getVideoContext } from '@/lib/youtube';
 import { buildTimedTranscript, TS_PROMPT_RULES, CONDENSED_TRANSCRIPT_NOTE, type TimedSegment } from '@/lib/timestamps';
+
+// La demo è senza login: questi limiti fissano la spesa AI massima.
+const HOUR_MS = 60 * 60 * 1000;
+const DEMO_PER_IP_HOURLY = 30;
+const DEMO_GLOBAL_DAILY = 2000;
+const MAX_MESSAGE_LENGTH = 2000;
 
 /**
  * Endpoint di test/demo per l'interazione con l'AI.
@@ -24,18 +30,36 @@ export async function GET() {
 export async function POST(request: Request) {
   // Controllo rate limit per prevenire abusi dell'endpoint demo
   const ip = getClientIp(request.headers);
-  const { success: rlSuccess } = rateLimit(ip);
-  if (!rlSuccess) return NextResponse.json({ message: 'Troppe richieste' }, { status: 429 });
+  const { success: rlSuccess } = await limitBy(`demo:${ip}`, DEMO_PER_IP_HOURLY, HOUR_MS);
+  if (!rlSuccess) {
+    return NextResponse.json(
+      { message: 'Hai raggiunto il limite della demo. Riprova tra un\'ora o registrati.' },
+      { status: 429 },
+    );
+  }
 
   try {
-    const { message, context, videoId: providedVideoId } = await request.json();
+    const { message, channel, videoId: providedVideoId } = await request.json();
 
-    if (!message) {
+    if (!message || typeof message !== 'string') {
       return NextResponse.json({ message: 'Messaggio obbligatorio' }, { status: 400 });
     }
+    if (message.length > MAX_MESSAGE_LENGTH) {
+      return NextResponse.json({ message: 'Messaggio troppo lungo per la demo' }, { status: 400 });
+    }
 
-    // Configura il prompt di sistema utilizzando il contesto fornito o un default
-    let systemPrompt = context || 'Rispondi in italiano con una risposta corposa e strutturata, mai di una sola riga.';
+    const { success: budgetOk } = await limitBy('demo:global', DEMO_GLOBAL_DAILY, 24 * HOUR_MS);
+    if (!budgetOk) {
+      return NextResponse.json({ message: 'La demo è molto richiesta: riprova domani o registrati.' }, { status: 429 });
+    }
+
+    // Le istruzioni stanno solo qui: dal client arrivano dati (titolo e
+    // descrizione del canale), che finiscono nel messaggio utente.
+    const channelTitle = typeof channel?.title === 'string' ? channel.title.slice(0, 200) : '';
+    const channelDescription = typeof channel?.description === 'string' ? channel.description.slice(0, 1000) : '';
+    let systemPrompt = channelTitle
+      ? 'Rispondi SEMPRE in italiano come se fossi il canale YouTube descritto nel messaggio, con risposte corpose e strutturate: apri con una panoramica, poi 2-4 sezioni con ## e ###, elenchi puntati per i punti chiave, grassetto per i concetti importanti. Parla del tuo stile, dei tuoi video più popolari, degli argomenti che tratti. Includi link ai video YouTube (formato: https://youtube.com/watch?v=VIDEOID) quando parli di un video specifico. Senza una trascrizione non scrivere timestamp: non sono verificabili.'
+      : 'Rispondi in italiano con una risposta corposa e strutturata, mai di una sola riga.';
 
     // Il renderer della demo supporta titoli, paragrafi, elenchi e
     // grassetto/italic (niente tabelle): l'AI deve usarli sempre per
@@ -52,11 +76,14 @@ export async function POST(request: Request) {
     // Identificazione del video: esplicito dal client o estratto dal testo
     // (stesso pattern della chat: senza trascrizione l'AI non può analizzare
     // il video — prima di questa fix il videoId veniva ignorato del tutto).
-    const videoId = providedVideoId || extractYouTubeVideoId(message || '');
+    const videoId =
+      typeof providedVideoId === 'string' && /^[\w-]{11}$/.test(providedVideoId)
+        ? providedVideoId
+        : extractYouTubeVideoId(message);
 
     // Contesto video (trascrizione e dettagli): la demo è la prova gratuita,
     // quindi niente auth/crediti — solo rate limit per IP (sopra).
-    let contextData = '';
+    let contextData = channelTitle ? `CANALE: ${channelTitle}\nDESCRIZIONE CANALE: ${channelDescription}\n\n` : '';
     let videoTitle: string | null = null;
     // Trascrizione con tempi reali: inviata al modello (che non deve inventare
     // i timestamp) e restituita al client, che la usa per riallineare i tempi

@@ -5,7 +5,8 @@ import { SupabaseAdapter } from '@/lib/nextauth-adapter';
 import bcrypt from 'bcryptjs';
 import { getServiceClient, TABLES } from '@/lib/supabase';
 import { getPlanLimit } from '@/lib/credits';
-import jwt from 'jsonwebtoken';
+import { passwordFingerprint, signSessionToken } from '@/lib/session-token';
+import { getClientIp, loginAllowed } from '@/lib/rate-limit';
 
 /**
  * Configurazione di NextAuth per la gestione dell'autenticazione.
@@ -27,8 +28,14 @@ export const authOptions = {
         email: { label: 'Email', type: 'text' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null;
+
+        // Il messaggio arriva così com'è alla pagina di login.
+        const ip = getClientIp(new Headers(req?.headers as Record<string, string> | undefined));
+        if (!(await loginAllowed(credentials.email, ip))) {
+          throw new Error('Troppi tentativi di accesso. Riprova tra 15 minuti.');
+        }
 
         const client = getServiceClient();
         const { data: user } = await client
@@ -49,6 +56,7 @@ export const authOptions = {
           name: user.name,
           credits: user.credits ?? getPlanLimit('free'),
           plan: user.plan || 'free',
+          pv: passwordFingerprint(user.password),
         };
       },
     }),
@@ -64,6 +72,7 @@ export const authOptions = {
         session.user.credits = token.credits;
         session.user.plan = token.plan;
         session.customToken = token.customToken;
+        session.pv = token.pv;
       }
 
       // NOTA: qui NON si interroga il database (es. per l'avatar aggiornato).
@@ -82,13 +91,10 @@ export const authOptions = {
         token.id = user.id;
         token.credits = user.credits;
         token.plan = user.plan;
+        token.pv = user.pv;
 
         // Genera un token JWT separato per l'uso in API esterne
-        token.customToken = jwt.sign(
-          { userId: user.id, email: user.email },
-          process.env.JWT_SECRET,
-          { expiresIn: '7d' }
-        );
+        token.customToken = signSessionToken(user, user.pv);
       }
 
       // Permette l'aggiornamento dei crediti/piano nella sessione senza richiedere il login

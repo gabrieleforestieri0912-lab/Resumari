@@ -1,6 +1,7 @@
 import type { Adapter, AdapterUser, AdapterAccount, AdapterSession, VerificationToken } from 'next-auth/adapters'
 import { getServiceClient, TABLES } from '@/lib/supabase'
 import { getPlanLimit } from '@/lib/plans'
+import { passwordFingerprint } from '@/lib/session-token'
 
 /**
  * Implementazione di un Adapter NextAuth per Supabase.
@@ -250,13 +251,15 @@ export function SupabaseAdapter(): Adapter {
 /**
  * Funzioni di mapping per convertire i dati grezzi di Supabase nei tipi richiesti da NextAuth.
  */
-function mapUser(data: any): AdapterUser {
+function mapUser(data: any): AdapterUser & { pv: string } {
   return {
     id: data.id,
     name: data.name || null,
     email: data.email,
     emailVerified: null,
     image: data.picture || null,
+    // Finisce nel token NextAuth: invalida la sessione se la password cambia.
+    pv: passwordFingerprint(data.password),
   }
 }
 

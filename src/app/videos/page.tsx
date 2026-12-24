@@ -246,7 +246,7 @@ export default function Videos() {
 
         fetch("/api/channel-videos", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...bearer },
           body: JSON.stringify({ channelUrl: pending.url }),
         })
           .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))

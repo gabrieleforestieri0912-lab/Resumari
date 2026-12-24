@@ -15,6 +15,9 @@ const memoryStore = new Map<string, { timestamps: number[] }>();
 
 // Finestra temporale per il limite di velocità (60 secondi)
 const WINDOW_MS = 60 * 1000;
+// Le righe servono fino alla finestra più lunga in uso (24 ore): cancellarle
+// prima azzererebbe i limiti orari e giornalieri.
+export const RATE_LIMIT_RETENTION_MS = 24 * 60 * 60 * 1000;
 // Massimo numero di richieste consentite all'interno della finestra temporale
 const MAX_REQUESTS = 50;
 
@@ -22,13 +25,13 @@ const MAX_REQUESTS = 50;
  * Rimuove i timestamp obsoleti che sono fuori dalla finestra temporale corrente per un dato IP.
  * Questo evita che la memoria cresca indefinitamente.
  */
-function cleanupOldEntries(ip: string) {
+function cleanupOldEntries(ip: string, windowMs: number) {
   const now = Date.now();
   const record = memoryStore.get(ip);
   if (!record) return;
 
   const validTimestamps = record.timestamps.filter(
-    (ts) => now - ts < WINDOW_MS
+    (ts) => now - ts < windowMs
   );
 
   if (validTimestamps.length === 0) {
@@ -38,30 +41,30 @@ function cleanupOldEntries(ip: string) {
   }
 }
 
-function memoryRateLimit(ip: string): RateLimitResult {
+function memoryRateLimit(ip: string, maxRequests = MAX_REQUESTS, windowMs = WINDOW_MS): RateLimitResult {
   const now = Date.now();
 
   if (!memoryStore.has(ip)) {
     memoryStore.set(ip, { timestamps: [now] });
-    return { success: true, remaining: MAX_REQUESTS - 1 };
+    return { success: true, remaining: maxRequests - 1 };
   }
 
-  cleanupOldEntries(ip);
+  cleanupOldEntries(ip, windowMs);
 
   const record = memoryStore.get(ip);
   if (!record || !record.timestamps || record.timestamps.length === 0) {
     memoryStore.set(ip, { timestamps: [now] });
-    return { success: true, remaining: MAX_REQUESTS - 1 };
+    return { success: true, remaining: maxRequests - 1 };
   }
 
   const timeSinceFirstRequest = now - record.timestamps[0];
 
   // Se siamo all'interno della finestra e abbiamo raggiunto il limite, neghiamo la richiesta
-  if (timeSinceFirstRequest < WINDOW_MS && record.timestamps.length >= MAX_REQUESTS) {
+  if (timeSinceFirstRequest < windowMs && record.timestamps.length >= maxRequests) {
     return {
       success: false,
       remaining: 0,
-      resetTime: record.timestamps[0] + WINDOW_MS
+      resetTime: record.timestamps[0] + windowMs
     };
   }
 
@@ -69,7 +72,7 @@ function memoryRateLimit(ip: string): RateLimitResult {
 
   return {
     success: true,
-    remaining: MAX_REQUESTS - record.timestamps.length
+    remaining: maxRequests - record.timestamps.length
   };
 }
 
@@ -90,37 +93,27 @@ async function supabaseRateLimit(
     const windowStart = new Date(now - windowMs).toISOString();
 
     // Prune best-effort (fire-and-forget, nessuna attesa).
-    void client.from('rate_limits').delete().lt('created_at', windowStart).then(
+    void client.from('rate_limits').delete().lt('created_at', new Date(now - RATE_LIMIT_RETENTION_MS).toISOString()).then(
       () => {},
       () => {},
     );
 
-    const { count } = await client
+    // Prima si registra la richiesta, poi si conta: al contrario, richieste
+    // parallele leggerebbero tutte lo stesso conteggio e passerebbero insieme.
+    const { error } = await client.from('rate_limits').insert({ key });
+    if (error) return null; // tabella mancante? fallback memoria
+
+    const { count, error: countError } = await client
       .from('rate_limits')
       .select('id', { count: 'exact', head: true })
       .eq('key', key)
       .gte('created_at', windowStart);
+    if (countError || typeof count !== 'number') return null;
 
-    const used = count || 0;
-    if (used >= maxRequests) {
-      const { data } = await client
-        .from('rate_limits')
-        .select('created_at')
-        .eq('key', key)
-        .gte('created_at', windowStart)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .single();
-      return {
-        success: false,
-        remaining: 0,
-        resetTime: data ? new Date(data.created_at).getTime() + windowMs : now + windowMs,
-      };
+    if (count > maxRequests) {
+      return { success: false, remaining: 0, resetTime: now + windowMs };
     }
-
-    const { error } = await client.from('rate_limits').insert({ key });
-    if (error) return null; // tabella mancante? fallback memoria
-    return { success: true, remaining: maxRequests - used - 1 };
+    return { success: true, remaining: maxRequests - count };
   } catch {
     return null;
   }
@@ -149,6 +142,30 @@ export async function rateLimitAsync(ip: string): Promise<RateLimitResult> {
     (await supabaseRateLimit(`ip:${ip}`, MAX_REQUESTS, WINDOW_MS)) ||
     memoryRateLimit(ip)
   );
+}
+
+/**
+ * Limite condiviso tra istanze su una chiave qualsiasi (es. `demo:<ip>`).
+ * La finestra non può superare `RATE_LIMIT_RETENTION_MS`.
+ */
+export async function limitBy(key: string, maxRequests: number, windowMs: number): Promise<RateLimitResult> {
+  return (await supabaseRateLimit(key, maxRequests, windowMs)) || memoryRateLimit(key, maxRequests, windowMs);
+}
+
+/**
+ * Limiti sui tentativi di login (15 minuti). Quello più stretto vale per la
+ * coppia email+IP: il limite per sola email è più largo, altrimenti chiunque
+ * potrebbe bloccare facilmente l'accesso di un altro utente.
+ */
+export async function loginAllowed(email: string, ip: string): Promise<boolean> {
+  const window = 15 * 60 * 1000;
+  const account = email.toLowerCase();
+  const results = await Promise.all([
+    limitBy(`login:${account}:${ip}`, 10, window),
+    limitBy(`login-email:${account}`, 50, window),
+    limitBy(`login-ip:${ip}`, 100, window),
+  ]);
+  return results.every((r) => r.success);
 }
 
 /**

@@ -120,4 +120,17 @@ describe('POST /api/auth/supabase-callback', () => {
     expect(payload.email).toBe(attacker.email)
     expect(body.user.password).toBeUndefined()
   })
+
+  it('non collega Google a un account creato con password e mai verificato', async () => {
+    const { builders } = setup({
+      verifiedUser: { id: 'sb-1', email: victim.email, email_confirmed_at: '2026-10-01T10:00:00Z' },
+      existingUser: victim,
+    })
+
+    const res = await POST(mockPostRequest({}, { authorization: `Bearer ${ACCESS_TOKEN}` }))
+
+    expect(res.status).toBe(409)
+    expect((await res.json()).token).toBeUndefined()
+    expect(builders.users.__calls.update).toHaveLength(0)
+  })
 })

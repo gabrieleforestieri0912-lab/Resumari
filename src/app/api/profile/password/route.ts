@@ -1,31 +1,7 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-/**
- * Estrae e verifica l'identità dell'utente dal token JWT contenuto nell'header di autorizzazione.
- *
- * @param request La richiesta HTTP entrante.
- * @returns L'oggetto decodificato del token o null se non valido/presente.
- */
-function getUserFromToken(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.split(' ')[1];
-  try {
-    if (!JWT_SECRET) return null;
-    const decoded = jwt.verify(token, JWT_SECRET) as { userId: string };
-    return decoded;
-  } catch {
-    return null;
-  }
-}
+import { getAuthenticatedUser } from '@/lib/auth';
 
 /**
  * Endpoint API per l'aggiornamento della password dell'utente dal proprio profilo.
@@ -35,8 +11,8 @@ function getUserFromToken(request: Request) {
  */
 export async function PUT(request: Request) {
   // Autenticazione tramite token
-  const decoded = getUserFromToken(request);
-  if (!decoded) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
     return NextResponse.json({ message: 'Non autorizzato' }, { status: 401 });
   }
 
@@ -50,18 +26,14 @@ export async function PUT(request: Request) {
       );
     }
 
-    const client = getServiceClient();
-
-    // Recupera l'utente dal database per verificare la password attuale
-    const { data: user } = await client
-      .from(TABLES.USERS)
-      .select()
-      .eq('id', decoded.userId)
-      .single();
-
-    if (!user) {
-      return NextResponse.json({ message: 'Utente non trovato' }, { status: 404 });
+    if (newPassword.length < 6) {
+      return NextResponse.json(
+        { message: 'La nuova password deve avere almeno 6 caratteri' },
+        { status: 400 }
+      );
     }
+
+    const client = getServiceClient();
 
     // Confronta la password fornita con l'hash salvato nel DB
     const isPasswordValid = await bcrypt.compare(currentPassword, user.password || '');
@@ -77,7 +49,7 @@ export async function PUT(request: Request) {
     await client
       .from(TABLES.USERS)
       .update({ password: hashedPassword, updated_at: new Date().toISOString() })
-      .eq('id', decoded.userId);
+      .eq('id', user.id);
 
     return NextResponse.json({ message: 'Password aggiornata con successo' });
   } catch (error) {

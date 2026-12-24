@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getServiceClient, TABLES } from '@/lib/supabase';
+import { hashResetToken } from '@/lib/session-token';
 
 /**
  * Endpoint API per il reset della password dell'utente.
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
     const { data: user } = await client
       .from(TABLES.USERS)
       .select()
-      .eq('reset_token', token)
+      .eq('reset_token', hashResetToken(String(token)))
       .gt('reset_token_expiry', Date.now())
       .single();
 

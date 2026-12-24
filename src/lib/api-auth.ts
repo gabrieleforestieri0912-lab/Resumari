@@ -1,8 +1,9 @@
 import crypto from 'crypto'
-import jwt from 'jsonwebtoken'
 import { findApiKeyByKeyHash, touchApiKey, findUserById } from '@/lib/db'
 import type { User } from '@/lib/types'
 import { verifyAccessToken } from '@/lib/mcp-oauth'
+import { isSessionCurrent, verifySessionToken } from '@/lib/session-token'
+import { RATE_LIMIT_RETENTION_MS } from '@/lib/rate-limit'
 import { API_RATE_LIMIT_PER_MINUTE } from '@/lib/api-keys'
 
 // Configurazione del rate limit specifico per le chiamate via API Key.
@@ -12,17 +13,6 @@ const RATE_LIMIT_WINDOW = 60 * 1000
 const MAX_PER_MINUTE = API_RATE_LIMIT_PER_MINUTE
 // Store in-memory per il tracciamento delle richieste per chiave API
 const memoryStore = new Map<string, number[]>()
-
-/**
- * Verifica un JWT firmato con `JWT_SECRET` (token di sessione web).
- * `mcp-oauth` espone solo la verifica dei token OAuth: qui serve quella
- * generica, quindi si usa direttamente jsonwebtoken.
- */
-function verifyJwt(token: string): unknown {
-  const secret = process.env.JWT_SECRET
-  if (!secret) throw new Error('JWT_SECRET non configurata')
-  return jwt.verify(token, secret)
-}
 
 function memoryCheckRateLimit(keyId: string): { allowed: boolean; remaining: number } {
   const now = Date.now()
@@ -42,7 +32,7 @@ async function supabaseCheckRateLimit(keyId: string): Promise<{ allowed: boolean
     const windowStart = new Date(now - RATE_LIMIT_WINDOW).toISOString()
     const key = `apikey:${keyId}`
 
-    void client.from('rate_limits').delete().lt('created_at', windowStart).then(
+    void client.from('rate_limits').delete().lt('created_at', new Date(now - RATE_LIMIT_RETENTION_MS).toISOString()).then(
       () => {},
       () => {},
     )
@@ -132,7 +122,7 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuthResul
  * `X-API-Key: rsm_live_...` → come `authenticateApiKey`.
  * `Authorization: Bearer ...` → token emesso da `/api/mcp/oauth/token`.
  *   Lo stesso header `Bearer` è usato dal web con il JWT di sessione, quindi
- *   si accettano anche quelli: sono firmati con lo stesso `JWT_SECRET`.
+ *   si accettano anche quelli, ma non altri token firmati con `JWT_SECRET`.
  *
  * Il rate limit è applicato in entrambi i casi, con chiave per utente.
  */
@@ -148,17 +138,15 @@ export async function authenticateApiRequest(request: Request): Promise<ApiAuthR
   }
 
   let userId: string | undefined
+  let pv: string | undefined
   try {
     // Token OAuth MCP.
     userId = verifyAccessToken(token).userId
   } catch {
     // JWT di sessione emesso da /api/auth/register e /api/auth/login.
-    try {
-      const payload = verifyJwt(token) as { userId?: string; id?: string }
-      userId = payload.userId || payload.id
-    } catch {
-      return { authenticated: false, error: 'invalid_token', status: 401 }
-    }
+    const session = verifySessionToken(token)
+    userId = session?.userId
+    pv = session?.pv
   }
 
   if (!userId) {
@@ -171,7 +159,7 @@ export async function authenticateApiRequest(request: Request): Promise<ApiAuthR
   }
 
   const user = await findUserById(userId)
-  if (!user) {
+  if (!user || !isSessionCurrent(pv, user)) {
     return { authenticated: false, error: 'invalid_token', status: 401 }
   }
 

@@ -147,11 +147,15 @@ export default function Settings() {
 
       const data = await res.json();
       if (res.ok) {
-        setPasswordMessage({ text: locale === 'it' ? "Password aggiornata con successo" : "Password updated successfully", type: "success" });
+        setPasswordMessage({ text: locale === 'it' ? "Password aggiornata. Accedi di nuovo con quella nuova." : "Password updated. Sign in again with the new one.", type: "success" });
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        setTimeout(() => setShowChangePassword(false), 2000);
+        // Il cambio password chiude tutte le sessioni, compresa questa.
+        setTimeout(() => {
+          clearSession();
+          router.push("/login");
+        }, 2000);
       } else {
         setPasswordMessage({ text: data.message || (locale === 'it' ? "Errore nell'aggiornamento" : "Error updating password"), type: "error" });
       }

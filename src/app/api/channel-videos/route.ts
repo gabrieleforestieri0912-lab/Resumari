@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth";
+import { limitBy } from "@/lib/rate-limit";
 import { fetchChannelVideos } from "@/lib/youtube";
 
 /**
@@ -8,6 +10,16 @@ import { fetchChannelVideos } from "@/lib/youtube";
  * Aspetta un JSON con il campo 'channelUrl'.
  */
 export async function POST(request: Request) {
+  // La quota YouTube è unica per tutto il sito: serve il login e un limite per utente.
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
+    return NextResponse.json({ message: "Non autorizzato" }, { status: 401 });
+  }
+  const { success } = await limitBy(`youtube:${user.id}`, 60, 60 * 60 * 1000);
+  if (!success) {
+    return NextResponse.json({ message: "Troppe richieste. Riprova più tardi." }, { status: 429 });
+  }
+
   try {
     const { channelUrl } = await request.json();
 

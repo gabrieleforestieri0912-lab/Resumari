@@ -1,30 +1,6 @@
 import { NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
 import { getServiceClient, TABLES } from '@/lib/supabase';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-/**
- * Estrae e verifica l'identità dell'utente dal token JWT contenuto nell'header di autorizzazione.
- *
- * @param request La richiesta HTTP entrante.
- * @returns L'oggetto decodificato del token o null se non valido/presente.
- */
-function getUserFromToken(request: Request) {
-  const authHeader = request.headers.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-
-  const token = authHeader.split(' ')[1];
-  try {
-    if (!JWT_SECRET) return null;
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    return decoded;
-  } catch {
-    return null;
-  }
-}
+import { getAuthenticatedUser } from '@/lib/auth';
 
 /**
  * Endpoint API per l'eliminazione di una specifica chat.
@@ -37,8 +13,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   // Autenticazione tramite token
-  const decoded = getUserFromToken(request);
-  if (!decoded) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) {
     return NextResponse.json({ message: 'Non autorizzato' }, { status: 401 });
   }
 
@@ -51,7 +27,7 @@ export async function DELETE(
     await client
       .from(TABLES.CHATS)
       .delete()
-      .eq('user_id', decoded.userId)
+      .eq('user_id', user.id)
       .eq('chat_id', id);
 
     return NextResponse.json({ success: true });
