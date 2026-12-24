@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  splitForRegenerate,
   toChatHistory,
   sanitizeChatHistory,
   HISTORY_MAX_TURNS,
@@ -60,5 +61,25 @@ describe('sanitizeChatHistory', () => {
     expect(sanitizeChatHistory('non json')).toEqual([])
     expect(sanitizeChatHistory({})).toEqual([])
     expect(sanitizeChatHistory(undefined)).toEqual([])
+  })
+})
+
+describe('splitForRegenerate', () => {
+  const chat = [
+    { id: 1, sender: 'system', text: 'Video caricato' },
+    { id: 2, sender: 'user', text: 'Riassumi' },
+    { id: 3, sender: 'system', text: 'Vecchia risposta' },
+    { id: 4, sender: 'user', text: 'Altra domanda' },
+  ]
+
+  it('toglie solo domanda e vecchia risposta, il resto resta', () => {
+    const parts = splitForRegenerate(chat, 3)!
+    expect(parts.question.text).toBe('Riassumi')
+    expect(parts.rest.map((m) => m.id)).toEqual([1, 4])
+  })
+
+  it('senza una domanda prima non rigenera nulla', () => {
+    expect(splitForRegenerate(chat, 1)).toBeNull()
+    expect(splitForRegenerate(chat, 99)).toBeNull()
   })
 })

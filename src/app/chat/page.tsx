@@ -11,12 +11,12 @@ import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { clearSession, useSessionRestored } from "@/lib/session";
 import { alignTimestampsInMarkdown, NO_TRANSCRIPT_MESSAGE, transcriptsForMessages, type TimedSegment } from "@/lib/timestamps";
-import { toChatHistory } from "@/lib/chat-history";
+import { splitForRegenerate, toChatHistory } from "@/lib/chat-history";
 import { readSseStream } from "@/lib/sse";
 import { isLocalModelReady } from "@/lib/ai-preferences";
 import { streamLocalChat, LocalModelError } from "@/lib/local-model";
 import { useAiPreferences } from "@/components/chat/useAiPreferences";
-import { AiPreferencePickers, ChatToolChips, CreditsMeter } from "@/components/chat/ChatInputControls";
+import { AiPreferencePickers, ChatToolsMenu, CreditsMeter } from "@/components/chat/ChatInputControls";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import ChatSidebar from "@/components/chat/ChatSidebar";
 import MediaPanel from "@/components/chat/MediaPanel";
@@ -40,10 +40,8 @@ import {
   Clock,
   MoreVertical,
   Search,
-  FileText,
   Check,
   X,
-  ChevronDown,
   Home,
   PanelLeftClose,
   LayoutDashboard,
@@ -54,7 +52,6 @@ import {
   ThumbsDown,
   RefreshCw,
   Pencil,
-  RotateCw,
   Download,
   Image as ImageIcon,
   Lock,
@@ -328,20 +325,6 @@ function ChatContent() {
     }, 250);
     return () => window.clearInterval(timer);
   }, [isTyping]);
-
-  useEffect(() => {
-    function handleOutside(e: MouseEvent) {
-      const target = e.target as Node;
-      if (newChatMenuRef.current && !newChatMenuRef.current.contains(target)) {
-        setIsNewChatMenuOpen(false);
-      }
-      if (askMenuRef.current && !askMenuRef.current.contains(target)) {
-        setIsAskMenuOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
 
   /**
    * Gestisce l'aggiunta di un'immagine come allegato
@@ -1290,39 +1273,18 @@ function ChatContent() {
   };
 
   /**
-   * Rigenera la risposta dell'AI basandosi sull'ultimo messaggio dell'utente
+   * Rigenera una risposta: domanda e risposta vecchie lasciano il posto a quelle
+   * nuove in fondo alla chat, gli altri messaggi restano.
    */
   const handleRegenerate = (msg: any) => {
-    const msgIdx = messages.findIndex((m: any) => m.id === msg.id);
-    if (msgIdx <= 0) return;
-    for (let i = msgIdx - 1; i >= 0; i--) {
-      if (messages[i].sender === "user") {
-        setMessages((prev) => prev.filter((m: any) => m.id !== msg.id));
-        setInput(messages[i].text);
-        handleSendWithText(messages[i].text);
-        return;
-      }
-    }
-  };
-
-  /**
-   * Ripete l'ultimo messaggio dell'utente per una nuova risposta
-   */
-  const handleRetry = (msg: any) => {
-    const msgIdx = messages.findIndex((m: any) => m.id === msg.id);
-    if (msgIdx <= 0) return;
-    for (let i = msgIdx - 1; i >= 0; i--) {
-      if (messages[i].sender === "user") {
-        setInput(messages[i].text);
-        return;
-      }
-    }
+    const parts = splitForRegenerate(messages, msg.id);
+    if (parts) handleSendWithText(parts.question.text, undefined, parts.rest);
   };
 
   /**
    * Invia un messaggio testuale gestendo la creazione di nuove chat e l'estrazione video
    */
-  const handleSendWithText = async (text: string, chatIdOverride?: any) => {
+  const handleSendWithText = async (text: string, chatIdOverride?: any, previousMessages: any[] = messages) => {
     stickToBottomRef.current = true;
     const userMsgText = text;
     const videoId = getYouTubeVideoId(userMsgText);
@@ -1378,12 +1340,13 @@ function ChatContent() {
       videoId: videoId || null,
       videoTitle: videoInfo?.title,
       videoChannel: videoInfo?.channelTitle,
-      transcript: videoInfo?.transcript,
+      // Rigenerando, la domanda originale (con la trascrizione) è già stata tolta.
+      transcript: videoInfo?.transcript || (videoId ? messages.find((m: any) => m.videoId === videoId && m.transcript?.length)?.transcript : undefined),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       sender: "user",
     };
 
-    const newMessages = [...messages, messageData];
+    const newMessages = [...previousMessages, messageData];
     setMessages(newMessages);
     updateChatMessagesMap(currentChatId, newMessages);
     syncToServer(currentChatId, activeChat.title, newMessages);
@@ -1404,7 +1367,7 @@ function ChatContent() {
         videoId: videoId || currentVideoId,
         transcript: videoInfo?.transcript || messages.find((m: any) => m.videoId === (videoId || currentVideoId) && m.transcript?.length)?.transcript,
         chatTitle: activeChat.title,
-        history: toChatHistory(messages),
+        history: toChatHistory(previousMessages),
         signal: controller.signal,
       },
     ]);
@@ -1559,7 +1522,6 @@ function ChatContent() {
     setChatMessagesMap((prev) => ({ ...prev, [newChat.id]: [] }));
     setCurrentVideoId(null);
     setHasStartedChat(false);
-    setIsNewChatMenuOpen(false);
   };
 
   const createNewDocChat = () => {
@@ -1575,7 +1537,6 @@ function ChatContent() {
     setCurrentVideoId(null);
     setCurrentFileContext("");
     setHasStartedChat(true);
-    setIsNewChatMenuOpen(false);
     setTimeout(() => textareaRef.current?.focus(), 100);
   };
 
@@ -1725,12 +1686,8 @@ function ChatContent() {
     }
   };
 
-  const [isAskMenuOpen, setIsAskMenuOpen] = useState(false);
-  const askMenuRef = useRef<HTMLDivElement>(null);
   const [deleteConfirmChatId, setDeleteConfirmChatId] = useState<any>(null);
   const [suggestedQuestions, setSuggestedQuestions] = useState<string[]>([]);
-  const [isNewChatMenuOpen, setIsNewChatMenuOpen] = useState(false);
-  const newChatMenuRef = useRef<HTMLDivElement>(null);
 
   /**
    * Recupera suggerimenti di domande dall'AI basandosi sul contesto attuale
@@ -1760,17 +1717,6 @@ function ChatContent() {
       fetchSuggestions("chat");
     }
   }, [currentVideoId, fetchSuggestions]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (askMenuRef.current && !askMenuRef.current.contains(e.target as Node)) {
-        setIsAskMenuOpen(false);
-      }
-    };
-    if (isAskMenuOpen)
-      document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isAskMenuOpen]);
 
   useEffect(() => {
     document.title = "Chat | Resumari";
@@ -1913,11 +1859,18 @@ function ChatContent() {
   };
 
   /**
-   * Imposta l'input della chat con una domanda suggerita
+   * Inserisce nel campo una richiesta pronta: resta modificabile, col cursore in fondo.
    */
-  const handleSuggestedQuestion = (q: string) => {
-    setInput(q);
-    setIsAskMenuOpen(false);
+  const fillInput = (prompt: string) => {
+    setInput(prompt);
+    setTimeout(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(prompt.length, prompt.length);
+      el.style.height = "auto";
+      el.style.height = el.scrollHeight + "px";
+    }, 0);
   };
 
   return (
@@ -2218,13 +2171,6 @@ function ChatContent() {
                                   />
                                 </div>
                               )}
-                              {msg.sender === "user" && (
-                                <div className="w-8 h-8 shrink-0">
-                                  <div className="w-full h-full rounded-full bg-linear-to-br from-gray-700 to-gray-900 flex items-center justify-center shadow-lg text-white font-bold text-xs">
-                                    {userInitial}
-                                  </div>
-                                </div>
-                              )}
                               <div
                                 className={`flex flex-col gap-1 min-w-0 ${msg.sender === "user" ? "items-end" : "items-start"}`}
                               >
@@ -2284,20 +2230,16 @@ function ChatContent() {
                                     >
                                       <ThumbsDown size={13} />
                                     </button>
-                                    <button
-                                      onClick={() => handleRetry(msg)}
-                                      className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-all"
-                                      title="Riprova"
-                                    >
-                                      <RefreshCw size={13} />
-                                    </button>
-                                    <button
-                                      onClick={() => handleRegenerate(msg)}
-                                      className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-all"
-                                      title="Rigenera"
-                                    >
-                                      <RotateCw size={13} />
-                                    </button>
+                                    {messages.slice(0, idx).some((m: any) => m.sender === "user") && (
+                                      <button
+                                        onClick={() => handleRegenerate(msg)}
+                                        disabled={isTyping}
+                                        className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 transition-all disabled:opacity-40"
+                                        title="Rigenera"
+                                      >
+                                        <RefreshCw size={13} />
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                                 {msg.sender === "user" && msg.text && !msg.cancelled && (
@@ -2354,129 +2296,6 @@ function ChatContent() {
             </div>
 
             <div className="pb-6 px-4 md:px-8 max-w-4xl w-full mx-auto">
-              <div className="flex justify-between items-center gap-2 mb-3 relative">
-                <div className="relative" ref={newChatMenuRef}>
-                  <button
-                    onClick={() => setIsNewChatMenuOpen(!isNewChatMenuOpen)}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-transparent border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-all text-xs font-bold shadow-sm group"
-                    title="Inizia una nuova conversazione"
-                  >
-                    <Plus
-                      size={14}
-                      className={`text-gray-900 dark:text-zinc-100 group-hover:scale-110 transition-transform ${isNewChatMenuOpen ? "rotate-45" : ""}`}
-                    />
-                    Nuova Chat
-                    <ChevronDown size={12} className={`transition-transform ${isNewChatMenuOpen ? "rotate-180" : ""}`} />
-                  </button>
-                  <AnimatePresence>
-                    {isNewChatMenuOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute bottom-full left-0 mb-2 w-64 bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 shadow-xl z-20 overflow-hidden"
-                      >
-                        <button
-                          onClick={createNewChat}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950 flex items-center justify-center text-red-600 dark:text-red-400 shrink-0">
-                            <Video size={16} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-gray-900 dark:text-zinc-100">Chat video YouTube</p>
-                            <p className="text-xs text-gray-500 dark:text-zinc-400">Incolla un link per iniziare</p>
-                          </div>
-                        </button>
-                        <button
-                          onClick={createNewDocChat}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors border-t border-gray-100 dark:border-zinc-800"
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
-                            <FileText size={16} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-gray-900 dark:text-zinc-100">Chat documenti</p>
-                            <p className="text-xs text-gray-500 dark:text-zinc-400">Chat normale con input al centro</p>
-                          </div>
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <AiPreferencePickers prefs={aiPrefs} onChange={setAiPrefs} />
-
-                  <div className="relative" ref={askMenuRef}>
-                    <button
-                      onClick={() => setIsAskMenuOpen(!isAskMenuOpen)}
-                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all text-xs font-bold shadow-sm border ${
-                        isAskMenuOpen
-                          ? "bg-purple-600 text-white border-purple-600"
-                          : "bg-transparent border-gray-200 dark:border-zinc-700 text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950"
-                      }`}
-                    >
-                      <Sparkles size={14} />
-                      Chiedi
-                      <ChevronDown
-                        size={12}
-                        className={`transition-transform ${isAskMenuOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-
-                    <AnimatePresence>
-                      {isAskMenuOpen && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                          animate={{ opacity: 1, y: 0, scale: 1 }}
-                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                          className="absolute bottom-full right-0 mb-2 w-64 bg-white dark:bg-zinc-900 rounded-xl border border-gray-100 dark:border-zinc-800 shadow-xl z-20 py-2 overflow-hidden"
-                        >
-                          <div className="px-3 py-1.5 border-b border-gray-50 dark:border-zinc-800 mb-1">
-                            <p className="text-[9px] font-black text-gray-400 uppercase tracking-widest">
-                              Suggerimenti rapidi
-                            </p>
-                          </div>
-                          {suggestedQuestions.length > 0 ? (
-                            suggestedQuestions.map((q, idx) => (
-                              <button
-                                key={idx}
-                                onClick={() => handleSuggestedQuestion(q)}
-                                className="w-full text-left px-4 py-2 text-xs text-gray-600 dark:text-zinc-300 hover:bg-purple-50 dark:hover:bg-purple-950 hover:text-purple-700 dark:hover:text-purple-300 transition-colors"
-                              >
-                                {q}
-                              </button>
-                            ))
-                          ) : (
-                            <div className="px-4 py-3 text-xs text-gray-400 dark:text-zinc-500 italic text-center">
-                              Nessun suggerimento disponibile
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </div>
-              </div>
-
-              <ChatToolChips
-                disabled={isTyping}
-                onPick={(prompt) => {
-                  setInput(prompt);
-                  // Il testo resta modificabile: il cursore va in fondo al campo.
-                  requestAnimationFrame(() => {
-                    const el = textareaRef.current;
-                    if (!el) return;
-                    el.focus();
-                    el.setSelectionRange(prompt.length, prompt.length);
-                    el.style.height = "auto";
-                    el.style.height = el.scrollHeight + "px";
-                  });
-                }}
-              />
-
               {creditsBlocked && (
                 <div className="mb-3 flex items-start gap-3 rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 p-4">
                   <div className="w-9 h-9 shrink-0 rounded-xl bg-white dark:bg-zinc-900 flex items-center justify-center text-amber-600 dark:text-amber-400 ring-1 ring-amber-100 dark:ring-amber-900">
@@ -2570,6 +2389,7 @@ function ChatContent() {
                     e.target.value = "";
                   }}
                 />
+                <div className="rounded-2xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 transition-all focus-within:border-purple-300 dark:focus-within:border-purple-700 focus-within:ring-2 focus-within:ring-purple-500/10">
                 <textarea
                   ref={textareaRef}
                   rows={1}
@@ -2596,35 +2416,48 @@ function ChatContent() {
                       }
                     }
                   }}
-                  placeholder="Chiedi a Resumari di analizzare qualcosa... (Shift+Invio per andare a capo)"
-                  className="w-full bg-gray-50 dark:bg-zinc-800 border border-gray-100 dark:border-zinc-700 rounded-xl pl-12 pr-12 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500/10 focus:border-purple-200 dark:focus:border-purple-700 transition-all resize-none overflow-hidden shadow-xl shadow-purple-500/5"
+                  placeholder="Chiedi a Resumari di analizzare qualcosa..."
+                  title="Shift+Invio per andare a capo"
+                  className="block w-full max-h-48 bg-transparent px-4 pt-3 pb-1 text-sm font-medium focus:outline-none resize-none overflow-y-auto"
                 />
+                <div className="flex items-center gap-1 px-2 pb-2">
                 <button
                   type="button"
                   onClick={() => imageInputRef.current?.click()}
                   disabled={isTyping}
-                  className="absolute left-1.5 bottom-1.5 w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950 transition-all disabled:opacity-40"
+                  className="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-gray-500 hover:text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950 transition-all disabled:opacity-40"
                   title="Allega un'immagine"
                 >
                   <Plus size={18} />
                 </button>
+                <ChatToolsMenu
+                  suggestions={suggestedQuestions}
+                  disabled={isTyping}
+                  onPick={fillInput}
+                  onNewVideoChat={createNewChat}
+                  onNewDocChat={createNewDocChat}
+                />
+                <AiPreferencePickers prefs={aiPrefs} onChange={setAiPrefs} />
+                <CreditsMeter user={user} usingLocalModel={usingLocalModel} />
                 <button
                   type="button"
                   onClick={isTyping ? handleCancel : handleSend}
-                  disabled={(!input.trim() && !attachedImage) || !!creditsBlocked}
-                  className={`absolute right-1.5 top-1.5 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
-                    (input.trim() || attachedImage) && !creditsBlocked
-                      ? isTyping
-                        ? "bg-red-500 text-white shadow-lg animate-pulse"
-                        : "bg-gray-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:scale-105 active:scale-95 shadow-lg"
-                      : "bg-gray-200 text-gray-400 dark:bg-zinc-800 dark:text-zinc-500"
+                  disabled={!isTyping && ((!input.trim() && !attachedImage) || !!creditsBlocked)}
+                  aria-label={isTyping ? "Interrompi risposta" : "Invia"}
+                  className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${
+                    isTyping
+                      ? "bg-red-500 text-white shadow-lg animate-pulse"
+                      : (input.trim() || attachedImage) && !creditsBlocked
+                        ? "bg-gray-900 text-white dark:bg-zinc-100 dark:text-zinc-900 hover:scale-105 active:scale-95 shadow-lg"
+                        : "bg-gray-200 text-gray-400 dark:bg-zinc-700 dark:text-zinc-500"
                   }`}
                   title={creditsBlocked ? "Limite del piano raggiunto" : undefined}
                 >
                   {isTyping ? <Square size={14} className="fill-current" /> : <Send size={16} />}
                 </button>
+                </div>
+                </div>
               </div>
-              <CreditsMeter user={user} usingLocalModel={usingLocalModel} />
             </div>
           </>
         )}

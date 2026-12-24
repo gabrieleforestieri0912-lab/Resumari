@@ -58,3 +58,19 @@ export function sanitizeChatHistory(input: unknown): HistoryTurn[] {
   }
   return turns.slice(-HISTORY_MAX_TURNS)
 }
+
+/**
+ * Per rigenerare una risposta: la domanda da rifare e la chat senza quello
+ * scambio. I messaggi successivi restano. `null` se prima non c'è una domanda.
+ */
+export function splitForRegenerate<T extends { id?: unknown; sender?: unknown }>(
+  messages: T[],
+  answerId: unknown,
+): { question: T; rest: T[] } | null {
+  const answerIdx = messages.findIndex((m) => m.id === answerId);
+  for (let i = answerIdx - 1; i >= 0; i--) {
+    if (messages[i].sender !== "user") continue;
+    return { question: messages[i], rest: [...messages.slice(0, i), ...messages.slice(answerIdx + 1)] };
+  }
+  return null;
+}
