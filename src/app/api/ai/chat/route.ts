@@ -11,7 +11,7 @@ import {
 import { createSseStream } from '@/lib/sse';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
-import { getVideoContext, getYouTubeVideoId } from '@/lib/youtube';
+import { getVideoContext, getVideoDetails, getYouTubeVideoId } from '@/lib/youtube';
 import { sanitizeChatHistory, type HistoryTurn } from '@/lib/chat-history';
 import { AI_EFFORTS, parseEffort } from '@/lib/ai-preferences';
 import { channelsPromptLine, getUserChannels } from '@/lib/youtube-account';
@@ -22,6 +22,8 @@ import {
   CONDENSED_TRANSCRIPT_NOTE,
   LOCATE_TRANSCRIPT_CHAR_BUDGET,
   isLocateQuestion,
+  parseClientTranscript,
+  NO_TRANSCRIPT_MESSAGE,
 } from '@/lib/timestamps';
 
 /**
@@ -66,6 +68,7 @@ export async function POST(request: Request) {
     let history: HistoryTurn[] = [];
     // Impegno scelto nella chat: quanto contesto e quanto ragionamento.
     let effortValue: unknown;
+    let clientTranscript: ReturnType<typeof parseClientTranscript> = null;
 
     // Parsing del corpo della richiesta (supporta JSON e multipart/form-data per le immagini)
     if (request.headers.get('content-type')?.includes('multipart/form-data')) {
@@ -73,6 +76,7 @@ export async function POST(request: Request) {
       message = String(formData.get('message') || '');
       history = sanitizeChatHistory(formData.get('history'));
       effortValue = formData.get('effort');
+      clientTranscript = parseClientTranscript(formData.get('transcript'));
       providedVideoId = String(formData.get('videoId') || '') || undefined;
       documentContext = String(formData.get('documentContext') || '');
       const image = formData.get('image');
@@ -101,6 +105,7 @@ export async function POST(request: Request) {
       documentContext = body.documentContext || '';
       history = sanitizeChatHistory(body.history);
       effortValue = body.effort;
+      clientTranscript = parseClientTranscript(body.transcript);
     }
 
     const effort = AI_EFFORTS[parseEffort(effortValue)];
@@ -133,9 +138,12 @@ export async function POST(request: Request) {
 
     // Aggiunta del contesto da video (trascrizione con tempi reali e dettagli)
     if (videoId) {
-      // Con cache: la trascrizione del video attivo non viene riscaricata da
-      // YouTube a ogni messaggio della conversazione.
-      const { transcript: transcriptData, details } = await getVideoContext(videoId);
+      // La chat ha già la trascrizione del video attivo e la rimanda: usarla
+      // evita di riscaricarla da YouTube, che oltre un certo numero di
+      // richieste risponde 429. Altrimenti si scarica (con cache).
+      const { transcript: transcriptData, details } = clientTranscript
+        ? { transcript: { transcript: clientTranscript }, details: await getVideoDetails(videoId) }
+        : await getVideoContext(videoId);
       // I tempi viaggiano con il testo: senza secondi nel contesto il modello
       // se li inventa, e il link porta nel punto sbagliato del video.
       // Chi chiede "dove/quando ne parla?" ha bisogno di granularità fine e
@@ -155,9 +163,12 @@ export async function POST(request: Request) {
         systemPrompt += "\nAnalizza la trascrizione del video fornita per rispondere o riassumere." + TS_PROMPT_RULES;
         if (timed.condensed) systemPrompt += CONDENSED_TRANSCRIPT_NOTE;
         if (locateMode) systemPrompt += LOCATE_PROMPT_RULES;
-      } else if (details) {
-        contextData += `TITOLO: ${details.title}\nDESCRIZIONE: ${details.description}`;
-        systemPrompt += "\nTrascrizione non disponibile, usa titolo e descrizione del video.";
+      } else if (!documentContext && !imageDataUrl) {
+        // Da titolo e descrizione l'AI inventava contenuto e timestamp: meglio
+        // dirlo, senza chiamare l'AI e senza scalare crediti.
+        return NextResponse.json({ error: 'no_transcript', message: NO_TRANSCRIPT_MESSAGE }, { status: 422 });
+      } else {
+        systemPrompt += "\nLa trascrizione del video non è disponibile: non descrivere il video e non citare timestamp.";
       }
     }
 

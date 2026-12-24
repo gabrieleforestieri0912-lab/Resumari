@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/components/LanguageContext";
 import { useToast } from "@/components/ToastProvider";
 import { clearSession, useSessionRestored } from "@/lib/session";
-import { alignTimestampsInMarkdown, transcriptsForMessages, type TimedSegment } from "@/lib/timestamps";
+import { alignTimestampsInMarkdown, NO_TRANSCRIPT_MESSAGE, transcriptsForMessages, type TimedSegment } from "@/lib/timestamps";
 import { toChatHistory } from "@/lib/chat-history";
 import { readSseStream } from "@/lib/sse";
 import { isLocalModelReady } from "@/lib/ai-preferences";
@@ -790,7 +790,8 @@ function ChatContent() {
     setCurrentVideoId(videoInputInfo.videoId);
     setCurrentVideoStartTime(0);
     setHasStartedChat(true);
-    createNewChatWithVideo(videoInputInfo);
+    // Dati già scaricati incollando il link: richiederli costerebbe un altro credito.
+    createNewChatWithVideo(videoInputInfo, undefined, videoInputInfo.data);
   };
 
   /**
@@ -834,6 +835,7 @@ function ChatContent() {
           likeCount: data.likeCount || 0,
           publishedAt: data.publishedAt || "",
           detected: true,
+          data,
         });
       } else {
         setVideoInputInfo({
@@ -897,7 +899,7 @@ function ChatContent() {
     }
 
     const initialMessage = {
-      text: "Video caricato. Come posso aiutarti con l'analisi?",
+      text: videoData?.transcript?.length ? "Video caricato. Come posso aiutarti con l'analisi?" : NO_TRANSCRIPT_MESSAGE,
       videoId: videoInfo.videoId,
       videoTitle: videoInfo.title,
       videoChannel: videoInfo.channelTitle,
@@ -984,7 +986,7 @@ function ChatContent() {
         requestBody.append("context", context);
         requestBody.append("videoId", videoId || currentVideoId || "");
         requestBody.append("documentContext", currentFileContext);
-        requestBody.append("transcript", transcript || "");
+        requestBody.append("transcript", transcript ? JSON.stringify(transcript) : "");
         requestBody.append("image", image);
         requestBody.append("history", JSON.stringify(history || []));
       }
@@ -1014,6 +1016,7 @@ function ChatContent() {
 
       if (!response.ok) {
         const creditsMsg = await readCreditsBlock(response);
+        const noTranscript = response.status === 422;
         setIsTyping(false);
         setAiStatus("idle");
         if (creditsMsg) {
@@ -1021,7 +1024,7 @@ function ChatContent() {
           addToast?.(creditsMsg, "error");
         }
         setMessages((prev: any[]) => {
-          const next = [...prev, { text: creditsMsg || "Errore nella risposta dell'IA. Riprova.", sender: "system", time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }];
+          const next = [...prev, { text: creditsMsg || (noTranscript ? NO_TRANSCRIPT_MESSAGE : "Errore nella risposta dell'IA. Riprova."), sender: "system", time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }];
           updateChatMessagesMap(currentChatId, next);
           return next;
         });
@@ -1381,7 +1384,7 @@ function ChatContent() {
         userMsgText,
         currentChatId,
         videoId: videoId || currentVideoId,
-        transcript: videoInfo?.transcript || messages.find((m: any) => m.videoId === (videoId || currentVideoId))?.transcript,
+        transcript: videoInfo?.transcript || messages.find((m: any) => m.videoId === (videoId || currentVideoId) && m.transcript?.length)?.transcript,
         chatTitle: activeChat.title,
         history: toChatHistory(messages),
         signal: controller.signal,
@@ -1514,7 +1517,7 @@ function ChatContent() {
         videoId: videoId || currentVideoId,
         transcript:
           videoInfo?.transcript ||
-          messages.find((m: any) => m.videoId === (videoId || currentVideoId))?.transcript,
+          messages.find((m: any) => m.videoId === (videoId || currentVideoId) && m.transcript?.length)?.transcript,
         chatTitle: activeChat.title,
         history: toChatHistory(messages),
         image: imageForMessage,

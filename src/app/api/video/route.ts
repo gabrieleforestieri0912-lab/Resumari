@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/auth';
 import { hasEnoughCredits, deductCredits, CREDIT_COSTS, creditsExhaustedMessage } from '@/lib/credits';
 import { fetchTranscriptForVideo, getVideoDetails, getYouTubeVideoId } from '@/lib/youtube';
+import { NO_TRANSCRIPT_MESSAGE } from '@/lib/timestamps';
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     if (transcript.length === 0) {
       return NextResponse.json(
         {
-          message: 'Nessun sottotitolo disponibile per questo video. Prova con un video che ha i sottotitoli (anche automatici) abilitati.',
+          message: NO_TRANSCRIPT_MESSAGE,
           videoId,
           title: details?.title || 'Video',
           channelTitle: details?.channelTitle || 'Canale sconosciuto',

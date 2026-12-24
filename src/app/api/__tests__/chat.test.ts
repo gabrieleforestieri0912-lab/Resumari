@@ -105,6 +105,27 @@ describe('POST /api/ai/chat', () => {
     expect(userContent).toMatch(/TRASCRIZIONE/)
   })
 
+  it('video senza trascrizione: 422, nessuna chiamata AI e nessun credito scalato', async () => {
+    ytMocks.fetchTranscriptForVideo.mockResolvedValue(null)
+    ytMocks.getVideoDetails.mockResolvedValue({ title: 'Titolo', description: 'Descrizione fuorviante' })
+    const res = await POST(mockPostRequest({ message: 'descrivi', videoId: 'dQw4w9WgXcQ' }))
+    expect(res.status).toBe(422)
+    expect(aiMocks.generateChatCompletion).not.toHaveBeenCalled()
+    expect(creditsMocks.deductCredits).not.toHaveBeenCalled()
+  })
+
+  it('usa la trascrizione già in chat senza riscaricarla da YouTube', async () => {
+    const res = await POST(mockPostRequest({
+      message: 'descrivi',
+      videoId: 'dQw4w9WgXcQ',
+      transcript: [{ text: 'parliamo di fotosintesi clorofilliana', time: 65, duration: 4 }],
+    }))
+    expect(res.status).toBe(200)
+    expect(ytMocks.fetchTranscriptForVideo).not.toHaveBeenCalled()
+    const [messages] = aiMocks.generateChatCompletion.mock.calls[0]
+    expect(messages.at(-1).content).toContain('[1:05] parliamo di fotosintesi')
+  })
+
   it('con un account YouTube collegato, il prompt conosce i canali dell’utente', async () => {
     const { client } = mockClient({
       youtube_channels: {

@@ -20,6 +20,50 @@ export type TimedSegment = {
   duration?: number;
 };
 
+/** Lettere minime perché una trascrizione contenga parlato e non solo "[Musica]". */
+const MIN_SPOKEN_LETTERS = 12;
+/** Limite sui segmenti accettati dal client: un video di 10 ore ne ha circa 20.000. */
+const MAX_CLIENT_SEGMENTS = 30000;
+
+/** `false` se la trascrizione ha solo indicazioni come "[Musica]" o "♪". */
+export function hasSpeech(segments: TimedSegment[] | null | undefined): boolean {
+  let letters = 0;
+  for (const s of segments || []) {
+    letters += (s.text.replace(/\[[^\]]*\]|\([^)]*\)/g, "").match(/\p{L}/gu) || []).length;
+    if (letters >= MIN_SPOKEN_LETTERS) return true;
+  }
+  return false;
+}
+
+/**
+ * Trascrizione che la chat ha già in memoria e rimanda con ogni domanda
+ * (array, o JSON nel multipart). `null` se manca o non è valida.
+ */
+export function parseClientTranscript(value: unknown): TimedSegment[] | null {
+  let list = value;
+  if (typeof value === "string") {
+    try {
+      list = JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(list) || list.length > MAX_CLIENT_SEGMENTS) return null;
+  const segments = list
+    .filter((s) => s && typeof s.text === "string" && Number.isFinite(s.time) && s.time >= 0)
+    .map((s) => ({
+      text: s.text as string,
+      time: s.time as number,
+      ...(Number.isFinite(s.duration) ? { duration: s.duration as number } : {}),
+    }));
+  return hasSpeech(segments) ? segments : null;
+}
+
+/** Risposta quando manca la trascrizione: senza, l'AI inventerebbe il contenuto. */
+export const NO_TRANSCRIPT_MESSAGE =
+  "Non ho la trascrizione di questo video, quindi non posso dirti con certezza di cosa parla. " +
+  "Può non avere parlato o sottotitoli, oppure YouTube può averla negata per le troppe richieste: riprova tra qualche minuto.";
+
 /** `M:SS` oppure `H:MM:SS` oltre un'ora. */
 export function formatTimestamp(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -59,15 +103,28 @@ const ENGLISH_MARKERS = new Set(
   "the and of to is that it you for are with this was have not but what they can his her from about there which would".split(" "),
 );
 
+// Spagnolo, francese e portoghese condividono "la", "un", "con" con l'italiano:
+// senza questi un loro video passava per italiano e i timestamp venivano tolti.
+const OTHER_MARKERS = new Set(
+  "el los las que y en es por para muy est et les des dans pour vous nous os nao uma com voce".split(" "),
+);
+const SHARED_WITH_ITALIAN = new Set("lo la le un una del con come".split(" "));
+
 /** `it`, `en` o `null` se il testo non è riconoscibile come uno dei due. */
 export function detectLanguage(text: string): "it" | "en" | null {
   let it = 0;
   let en = 0;
+  let other = 0;
+  let onlyItalian = 0;
   for (const word of normalize(text).split(" ")) {
-    if (ITALIAN_MARKERS.has(word)) it++;
+    if (ITALIAN_MARKERS.has(word)) {
+      it++;
+      if (!SHARED_WITH_ITALIAN.has(word)) onlyItalian++;
+    }
     if (ENGLISH_MARKERS.has(word)) en++;
+    if (OTHER_MARKERS.has(word)) other++;
   }
-  if (it + en < 3) return null;
+  if (it + en < 3 || other > Math.max(onlyItalian, en)) return null;
   if (it >= en * 2) return "it";
   if (en >= it * 2) return "en";
   return null;
@@ -562,6 +619,19 @@ export function alignTimestampsInMarkdown(
       : sharedRatio >= 0.5;
   const end = index ? transcriptEnd(index) : 0;
 
+  // Tempi citati, in ordine di apparizione. In una scaletta (almeno 4 tempi) un
+  // tempo copiato da una riga reale e in ordine con i vicini è affidabile: nomi
+  // ripetuti in tutto il video attiravano il link lontano dal punto giusto.
+  const cited = [...markdown.matchAll(BRACKET_TS)].map((m) => ({
+    offset: m.index,
+    seconds: parseTimeToSeconds(m[1]) ?? -1,
+  }));
+  const inSequence = (offset: number, seconds: number) => {
+    const i = cited.findIndex((c) => c.offset === offset);
+    if (i < 0 || cited.length < 4 || !index!.segments.some((s) => Math.floor(s.time) === seconds)) return false;
+    return (i === 0 || cited[i - 1].seconds <= seconds) && (i === cited.length - 1 || cited[i + 1].seconds >= seconds);
+  };
+
   const replaceMarker = (marker: string, timeStr: string, label: string, offset: number) => {
     if (!index) return "";
     const cleanLabel = label.trim();
@@ -582,6 +652,7 @@ export function alignTimestampsInMarkdown(
     if (inVideo) {
       const score = scoreAt(index, query, modelSeconds!);
       if (score === null) return render(snapToSegmentStart(index, modelSeconds!));
+      if (score > 0 && inSequence(offset, modelSeconds!)) return render(snapToSegmentStart(index, modelSeconds!));
       // Un'altra zona del video corrisponde molto meglio: il modello ha
       // sbagliato riga, si sposta il link dove se ne parla davvero.
       const clearlyElsewhere =

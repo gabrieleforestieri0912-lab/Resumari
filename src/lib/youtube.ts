@@ -5,6 +5,7 @@ import {
   extractYouTubeChannelRef,
   extractYouTubePlaylistId,
 } from "./youtube-ids";
+import { hasSpeech } from "./timestamps";
 
 // Re-export degli helper puri (ID/playlist/durate) così le route importano
 // tutto da un solo modulo server. Gli alias legacy evitano di riscrivere i
@@ -184,7 +185,11 @@ async function getTranscriptViaInnerTube(
   if (!track) return null;
   try {
     const res = await fetch(track.baseUrl, { signal });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // I sottotitoli esistono ma YouTube li nega (429: troppe richieste).
+      console.warn(`Sottotitoli negati da YouTube: HTTP ${res.status} per ${videoId}`);
+      return null;
+    }
     const transcript = parseCaptionXml(await res.text());
     if (transcript.length === 0) return null;
     return { transcript, language: baseLanguage(track.languageCode) || "und" };
@@ -444,10 +449,11 @@ export async function fetchTranscriptForVideo(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return (
+    const result =
       (await getTranscriptViaInnerTube(videoId, controller.signal)) ||
-      (await getTranscriptViaPackage(videoId, controller.signal))
-    );
+      (await getTranscriptViaPackage(videoId, controller.signal));
+    // Solo "[Musica]": per l'AI equivale a non avere la trascrizione.
+    return hasSpeech(result?.transcript) ? result : null;
   } finally {
     clearTimeout(timer);
   }

@@ -610,11 +610,12 @@ export default function DocsPage() {
 
           {/* ---------------------------------------------------------- */}
           <Section id="problemi" title="Problemi comuni">
-            <H3>“Nessun sottotitolo disponibile per questo video”</H3>
+            <H3>“Non ho la trascrizione di questo video”</H3>
             <P>
               Il video non ha né sottotitoli dell’autore né sottotitoli automatici: succede con le
-              dirette in corso, i video privati, quelli appena caricati e quelli senza parlato. Non
-              ti viene scalato nessun credito.
+              dirette in corso, i video privati, quelli appena caricati e quelli senza parlato. Può
+              anche averla negata YouTube per le troppe richieste: in quel caso riprova tra qualche
+              minuto. Non ti viene scalato nessun credito.
             </P>
             <H3>“Crediti esauriti”</H3>
             <P>

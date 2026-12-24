@@ -122,14 +122,14 @@ describe('POST /api/ai/demo', () => {
     expect(body.transcript).toBeUndefined()
   })
 
-  it('videoId esplicito senza trascrizione ma con dettagli: usa titolo/descrizione', async () => {
+  it('video senza trascrizione: lo dice e non chiama l’AI, che inventerebbe il contenuto', async () => {
     ytMocks.fetchTranscriptForVideo.mockResolvedValue(null)
     const res = await POST(
       mockPostRequest({ message: 'analizza', videoId: VID }, { 'x-forwarded-for': ip() }),
     )
-    expect(res.status).toBe(200)
-    const [messages] = aiMocks.generateChatCompletion.mock.calls[0]
-    expect(messages[1].content).toMatch(/TITOLO: Titolo video/)
+    expect(res.status).toBe(422)
+    expect((await res.json()).message).toMatch(/Non ho la trascrizione/)
+    expect(aiMocks.generateChatCompletion).not.toHaveBeenCalled()
   })
 
   it('video non caricabile: 422 con messaggio chiaro', async () => {

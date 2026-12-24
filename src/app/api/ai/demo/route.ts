@@ -4,7 +4,7 @@ import { createSseStream } from '@/lib/sse';
 import { limitBy, getClientIp } from '@/lib/rate-limit';
 import { extractYouTubeVideoId } from '@/lib/youtube-ids';
 import { getVideoContext } from '@/lib/youtube';
-import { buildTimedTranscript, TS_PROMPT_RULES, CONDENSED_TRANSCRIPT_NOTE, type TimedSegment } from '@/lib/timestamps';
+import { buildTimedTranscript, TS_PROMPT_RULES, CONDENSED_TRANSCRIPT_NOTE, NO_TRANSCRIPT_MESSAGE, type TimedSegment } from '@/lib/timestamps';
 
 // La demo è senza login: questi limiti fissano la spesa AI massima.
 const HOUR_MS = 60 * 60 * 1000;
@@ -102,9 +102,8 @@ export async function POST(request: Request) {
         systemPrompt += '\nAnalizza la trascrizione del video fornita per rispondere o riassumere.';
         if (timed.condensed) systemPrompt += CONDENSED_TRANSCRIPT_NOTE;
       } else if (details) {
-        videoTitle = details.title;
-        contextData += `TITOLO: ${details.title}\nDESCRIZIONE: ${(details.description || '').substring(0, 3000)}`;
-        systemPrompt += '\nTrascrizione non disponibile, usa titolo e descrizione del video e dillo chiaramente.';
+        // Da titolo e descrizione l'AI inventava contenuto e timestamp.
+        return NextResponse.json({ message: NO_TRANSCRIPT_MESSAGE, videoId, videoTitle: details.title }, { status: 422 });
       } else {
         return NextResponse.json(
           {

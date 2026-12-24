@@ -4,9 +4,12 @@ import {
   alignToTranscript,
   buildTimedTranscript,
   buildTranscriptIndex,
+  detectLanguage,
   formatTimestamp,
   getTranscriptIndex,
+  hasSpeech,
   isLocateQuestion,
+  parseClientTranscript,
   parseTimeToSeconds,
   tokenize,
   transcriptsForMessages,
@@ -162,6 +165,24 @@ describe('alignTimestampsInMarkdown', () => {
     expect(times).toEqual([70, 120])
   })
 
+  it('scaletta in ordine: nomi ripetuti altrove non spostano un tempo copiato da una riga reale', () => {
+    const segments = [
+      { text: 'il fioraio ambulante vendeva i suoi fiori', time: 10, duration: 8 },
+      { text: 'Valerio Morucci entra nelle brigate dopo gli altri militanti della prima ora', time: 590, duration: 8 },
+      { text: 'poi arriva la discussione sulle colonne industriali del nord', time: 700, duration: 8 },
+      { text: 'Morucci e Adriana Faranda, ingresso in chiesa, compagni, nuovi arrivati, organizzazione', time: 1207, duration: 8 },
+    ]
+    const text = [
+      'Questo è il racconto della conferenza.',
+      '- [0:10 Il fioraio]: il fioraio ambulante vendeva i fiori',
+      '- [9:50 Ingresso di Morucci e Faranda]: nuovi arrivati nella organizzazione delle brigate',
+      '- [11:40 Le colonne]: la discussione sulle colonne industriali del nord',
+      '- [20:07 La chiesa]: Morucci e Faranda in chiesa con i compagni',
+    ].join('\n')
+    const times = [...alignTimestampsInMarkdown(text, segments).matchAll(/\[(\d+:\d\d)/g)].map((m) => m[1])
+    expect(times).toEqual(['0:10', '9:50', '11:40', '20:07'])
+  })
+
   it('un tempo a metà frase viene agganciato all’inizio del segmento', () => {
     const out = alignTimestampsInMarkdown('Le reti neurali imparano dai dati [01:14 Reti neurali]', transcript)
     expect(out).toContain('[1:10 Reti neurali]')
@@ -306,3 +327,25 @@ describe('transcriptsForMessages', () => {
   })
 })
 
+describe('trascrizioni utilizzabili', () => {
+  it('solo musica non è parlato', () => {
+    expect(hasSpeech([{ text: '[Music]', time: 0 }, { text: '♪ (applausi)', time: 5 }])).toBe(false)
+    expect(hasSpeech([{ text: '[Musica] ciao a tutti, benvenuti', time: 0 }])).toBe(true)
+    expect(hasSpeech([{ text: '富士山は日本で一番高い山です。とても美しい', time: 0 }])).toBe(true)
+    expect(hasSpeech(null)).toBe(false)
+  })
+
+  it('accetta dal client solo segmenti validi, anche come JSON', () => {
+    const good = { text: 'benvenuti in questo video', time: 3, duration: 2 }
+    expect(parseClientTranscript([good, { text: 1, time: 0 }, { text: 'senza tempo' }, null])).toEqual([good])
+    expect(parseClientTranscript(JSON.stringify([good]))).toEqual([good])
+    expect(parseClientTranscript('[object Object]')).toBeNull()
+    expect(parseClientTranscript(undefined)).toBeNull()
+  })
+
+  it('un video spagnolo o francese non passa per italiano', () => {
+    expect(detectLanguage('la estrella es una región del espacio con una gravedad que no deja escapar la luz y los planetas')).toBeNull()
+    expect(detectLanguage('la lumière est une forme de énergie et les étoiles sont dans le ciel pour nous')).toBeNull()
+    expect(detectLanguage('la luce non riesce a uscire perché la gravità del buco nero è molto forte')).toBe('it')
+  })
+})
