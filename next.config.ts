@@ -2,6 +2,8 @@ import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // pdfjs carica worker e canvas a runtime: impacchettato non li trova.
+  serverExternalPackages: ['pdf-parse', 'pdfjs-dist'],
   allowedDevOrigins: ['127.0.0.1'],
   // Pin the Turbopack workspace root explicitly.
   // This project lives inside a folder with many sibling projects

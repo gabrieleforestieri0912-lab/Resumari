@@ -21,6 +21,8 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ChatSidebar from "@/components/chat/ChatSidebar";
 import MediaPanel from "@/components/chat/MediaPanel";
 import ReactMarkdown from "react-markdown";
+import { chatUrlTransform } from "@/lib/markdown-url";
+import { DOCUMENT_MAX_BYTES, DOCUMENT_TOO_LARGE_MESSAGE } from "@/lib/document-limits";
 import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 import {
@@ -543,8 +545,9 @@ function ChatContent() {
    */
   useEffect(() => {
     const handleTimestampClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.classList.contains("timestamp-link")) {
+      // closest: il click può cadere sull'icona dentro il bottone.
+      const target = (e.target as Element).closest<HTMLElement>(".timestamp-link");
+      if (target) {
         const seconds = parseInt(target.dataset.seconds || "0", 10);
         if (!isNaN(seconds)) {
           setCurrentVideoStartTime(seconds);
@@ -1561,6 +1564,10 @@ function ChatContent() {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > DOCUMENT_MAX_BYTES) {
+      addMessage({ text: DOCUMENT_TOO_LARGE_MESSAGE }, "system");
+      return;
+    }
 
     setIsTyping(true);
     setAiStatus("processing");
@@ -2233,6 +2240,7 @@ function ChatContent() {
                                     >
                                       <ReactMarkdown
                                         remarkPlugins={[remarkGfm]}
+                                        urlTransform={chatUrlTransform}
                                         components={markdownComponents}
                                       >
                                         {msg.sender === "system"
