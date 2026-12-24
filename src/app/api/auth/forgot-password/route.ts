@@ -4,10 +4,18 @@ import { getServiceClient, TABLES } from '@/lib/supabase';
 import { Resend } from 'resend';
 import { limitBy, getClientIp } from '@/lib/rate-limit';
 import { hashResetToken } from '@/lib/session-token';
+import { PASSWORD_RESET_ENABLED } from '@/lib/password-reset';
 
 const RESET_TOKEN_EXPIRY = 3600000;
 
 export async function POST(request: Request) {
+  if (!PASSWORD_RESET_ENABLED) {
+    return NextResponse.json(
+      { message: 'Il recupero password non è disponibile. Scrivici dalla pagina Supporto.' },
+      { status: 503 }
+    );
+  }
+
   const ip = getClientIp(request.headers);
   const { success: rlSuccess } = await limitBy(`forgot:${ip}`, 20, 60 * 60 * 1000);
   if (!rlSuccess) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { PASSWORD_RESET_ENABLED } from "@/lib/password-reset";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
@@ -213,7 +214,7 @@ function LoginForm({ locale, onSwitch }: { locale: string; onSwitch: (delta: num
         <div className="space-y-1.5">
           <div className="flex justify-between items-center ml-1">
             <label className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Password</label>
-            <button type="button" onClick={() => setShowForgot(true)} className="text-xs font-bold text-purple-600 hover:text-purple-700">
+            <button type="button" onClick={() => (PASSWORD_RESET_ENABLED ? setShowForgot(true) : router.push("/support"))} className="text-xs font-bold text-purple-600 hover:text-purple-700">
               {locale === 'it' ? 'Dimenticata?' : 'Forgot?'}
             </button>
           </div>

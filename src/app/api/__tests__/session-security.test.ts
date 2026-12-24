@@ -24,6 +24,7 @@ vi.mock('resend', () => ({
 const SECRET = 'test-secret-x'.padEnd(32, 'x')
 vi.stubEnv('JWT_SECRET', SECRET)
 vi.stubEnv('RESEND_API_KEY', 'test')
+vi.stubEnv('NEXT_PUBLIC_PASSWORD_RESET_ENABLED', 'true')
 vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://app.test')
 
 const { GET: profileGET } = await import('@/app/api/profile/route')

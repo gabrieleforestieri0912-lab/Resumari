@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     // applica la stessa regola (OAuthAccountNotLinked).
     if (user?.password && user.provider !== 'google') {
       return NextResponse.json(
-        { message: 'Esiste già un account con questa email. Accedi con la password o reimpostala.' },
+        { message: 'Esiste già un account con questa email. Accedi con la password.' },
         { status: 409 }
       );
     }
