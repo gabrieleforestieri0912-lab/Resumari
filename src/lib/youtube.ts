@@ -27,8 +27,9 @@ export const getYouTubePlaylistId = extractYouTubePlaylistId;
  * Livello 1 — API InnerTube (client ANDROID): restituisce l'elenco delle
  *   tracce di sottotitoli del video; si sceglie quella nella lingua parlata
  *   (vedi `pickCaptionTrack`) e se ne scarica l'XML con i tempi reali.
- * Livello 2 — il pacchetto `youtube-transcript` (scraping della pagina),
- *   come ripiego. I suoi tempi arrivano in millisecondi (formato srv3) o in
+ * Livello 2 — con `SUPADATA_API_KEY`, il servizio Supadata: YouTube nega
+ *   spesso i sottotitoli ai server cloud come Vercel.
+ *   Senza chiave, il pacchetto `youtube-transcript` (scraping della pagina). I suoi tempi arrivano in millisecondi (formato srv3) o in
  *   secondi (formato classico): `normalizePackageSegments` li porta sempre a
  *   secondi.
  *
@@ -171,7 +172,9 @@ async function fetchCaptionTracks(videoId: string, signal: AbortSignal): Promise
     if (!res.ok) return null;
     const data = await res.json();
     const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-    return Array.isArray(tracks) && tracks.length > 0 ? tracks : null;
+    if (Array.isArray(tracks) && tracks.length > 0) return tracks;
+    console.warn(`Nessuna traccia da YouTube per ${videoId}: ${data?.playabilityStatus?.status}`);
+    return null;
   } catch {
     return null;
   }
@@ -242,6 +245,46 @@ async function getTranscriptViaPackage(
     }
   }
   return null;
+}
+
+const SUPADATA_CACHE_SECONDS = 30 * 24 * 60 * 60;
+
+/**
+ * Sottotitoli esistenti tramite Supadata (1 credito a video, tempi in ms).
+ * `mode=native`: mai la trascrizione generata, che costa 2 crediti al minuto.
+ * La cache di Next è condivisa tra le istanze: lo stesso video non si ripaga.
+ */
+async function getTranscriptViaSupadata(
+  videoId: string,
+  apiKey: string,
+  signal: AbortSignal,
+): Promise<TranscriptResult | null> {
+  try {
+    const url = encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`);
+    const res = await fetch(`https://api.supadata.ai/v1/transcript?url=${url}&mode=native`, {
+      headers: { "x-api-key": apiKey },
+      signal,
+      next: { revalidate: SUPADATA_CACHE_SECONDS },
+    });
+    // 206: video senza sottotitoli. 401/402/429: chiave o crediti da controllare.
+    if (res.status !== 200) {
+      console.warn(`Supadata: HTTP ${res.status} per ${videoId}`);
+      return null;
+    }
+    const data = await res.json();
+    if (!Array.isArray(data?.content)) return null;
+    const transcript: TranscriptSegment[] = (data.content as PackageSegment[])
+      .map((s) => ({
+        text: cleanCaptionText(s.text || ""),
+        time: (s.offset || 0) / 1000,
+        duration: (s.duration || 0) / 1000,
+      }))
+      .filter((s) => s.text.length > 0);
+    return transcript.length > 0 ? { transcript, language: baseLanguage(data.lang) || "und" } : null;
+  } catch (error) {
+    console.warn(`Supadata non raggiungibile per ${videoId}: ${(error as Error).name}`);
+    return null;
+  }
 }
 
 export interface VideoDetails {
@@ -438,7 +481,7 @@ export async function fetchPlaylistVideos(
 }
 
 /**
- * Trascrizione di un video: InnerTube, poi il pacchetto come ripiego.
+ * Trascrizione di un video: InnerTube, poi Supadata (o il pacchetto) come ripiego.
  * Tutta la catena condivide un timeout, così una richiesta a YouTube bloccata
  * non supera il tempo massimo della funzione serverless (25s di default).
  */
@@ -449,9 +492,16 @@ export async function fetchTranscriptForVideo(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const supadataKey = process.env.SUPADATA_API_KEY?.trim();
+    // Con Supadata, YouTube ha solo un terzo del tempo: se si blocca resta il servizio.
+    const youtubeSignal = supadataKey
+      ? AbortSignal.any([controller.signal, AbortSignal.timeout(Math.round(timeoutMs / 3))])
+      : controller.signal;
     const result =
-      (await getTranscriptViaInnerTube(videoId, controller.signal)) ||
-      (await getTranscriptViaPackage(videoId, controller.signal));
+      (await getTranscriptViaInnerTube(videoId, youtubeSignal)) ||
+      (supadataKey
+        ? await getTranscriptViaSupadata(videoId, supadataKey, controller.signal)
+        : await getTranscriptViaPackage(videoId, controller.signal));
     // Solo "[Musica]": per l'AI equivale a non avere la trascrizione.
     return hasSpeech(result?.transcript) ? result : null;
   } finally {
