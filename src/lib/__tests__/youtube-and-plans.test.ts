@@ -12,6 +12,8 @@ import {
   isPaidPlan,
   getPlanPrice,
   getCreditsUsage,
+  ANNUAL_DISCOUNT,
+  PLAN_PRICES,
 } from '@/lib/plans'
 
 describe('youtube-ids helper', () => {
@@ -67,8 +69,14 @@ describe('plans & credits logic', () => {
     expect(isPaidPlan('free')).toBe(false)
     expect(isPaidPlan('pro')).toBe(true)
     expect(getPlanName('pro')).toBe('Pro Pack')
-    expect(getPlanPrice('standard', 'monthly')).toBe(4.99)
-    expect(getPlanPrice('standard', 'annual')).toBe(49.9)
+    expect(getPlanPrice('standard', 'monthly')).toBe(2.99)
+    expect(getPlanPrice('standard', 'annual')).toBe(23.9)
+  })
+
+  it('applica lo stesso sconto annuale a tutti i piani, come mostrato nella pagina prezzi', () => {
+    for (const { monthly, annual } of Object.values(PLAN_PRICES)) {
+      expect(Math.round((1 - annual / (monthly * 12)) * 100)).toBe(ANNUAL_DISCOUNT)
+    }
   })
 
   it('calcola l utilizzo crediti senza sforare il pool', () => {

@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Check, Star, Zap, Sparkles, Building2, Gem, LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
+import { ANNUAL_DISCOUNT, PLAN_PRICES } from "@/lib/plans";
 const getToken = (): string | null => {
   return typeof window !== "undefined" ? localStorage.getItem("token") : null;
 };
@@ -52,8 +53,8 @@ export default function Pricing() {
     },
     {
       name: "Standard",
-      priceMonthly: "4.99",
-      priceAnnual: "49.90",
+      priceMonthly: PLAN_PRICES.standard.monthly.toFixed(2),
+      priceAnnual: PLAN_PRICES.standard.annual.toFixed(2),
       periodMonthly: "/mese",
       periodAnnual: "/anno",
       icon: Gem,
@@ -74,8 +75,8 @@ export default function Pricing() {
     },
     {
       name: "Pro Pack",
-      priceMonthly: "7.99",
-      priceAnnual: "79.90",
+      priceMonthly: PLAN_PRICES.pro.monthly.toFixed(2),
+      priceAnnual: PLAN_PRICES.pro.annual.toFixed(2),
       periodMonthly: "/mese",
       periodAnnual: "/anno",
       icon: Zap,
@@ -98,8 +99,8 @@ export default function Pricing() {
     },
     {
       name: "Business",
-      priceMonthly: "9.99",
-      priceAnnual: "99.90",
+      priceMonthly: PLAN_PRICES.business.monthly.toFixed(2),
+      priceAnnual: PLAN_PRICES.business.annual.toFixed(2),
       periodMonthly: "/mese",
       periodAnnual: "/anno",
       icon: Building2,
@@ -210,7 +211,7 @@ export default function Pricing() {
             />
           </button>
           <span className={`text-sm font-bold transition-colors ${billingCycle === "annual" ? "text-gray-900 dark:text-white" : "text-gray-400 dark:text-zinc-500"}`}>
-            Annuale <span className="text-green-500 ml-1">-17%</span>
+            Annuale <span className="text-green-500 ml-1">-{ANNUAL_DISCOUNT}%</span>
           </span>
         </div>
       </div>

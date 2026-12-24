@@ -41,10 +41,13 @@ export const PLAN_NAMES: Record<string, string> = {
 // checkout Stripe, così il totale addebitato non può divergere da quello
 // pubblicizzato.
 export const PLAN_PRICES: Record<string, { monthly: number; annual: number }> = {
-  standard: { monthly: 4.99, annual: 49.9 },
-  pro: { monthly: 7.99, annual: 79.9 },
-  business: { monthly: 9.99, annual: 99.9 },
+  standard: { monthly: 2.99, annual: 23.9 },
+  pro: { monthly: 4.99, annual: 39.9 },
+  business: { monthly: 7.99, annual: 63.9 },
 };
+
+// Sconto dell'annuale sul mensile, uguale per tutti i piani (lo verifica un test).
+export const ANNUAL_DISCOUNT = Math.round((1 - PLAN_PRICES.pro.annual / (PLAN_PRICES.pro.monthly * 12)) * 100);
 
 export type BillingCycle = 'monthly' | 'annual';
 
