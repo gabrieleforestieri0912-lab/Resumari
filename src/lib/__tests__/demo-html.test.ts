@@ -15,10 +15,11 @@ describe('renderDemoHtml', () => {
     expect(renderDemoHtml('[01:23 Intro]', '"><script>alert(1)</script>')).not.toContain('<script')
   })
 
-  it('crea un solo bottone per timestamp, con o senza parentesi', () => {
-    const html = renderDemoHtml('[01:23 Intro] e poi 2:05', VID)
+  it('crea un solo bottone per timestamp e lascia nel testo gli orari nudi', () => {
+    const html = renderDemoHtml('[01:23 Intro] e poi [2:05], alle 9:00', VID)
     expect(html.match(/<button/g)).toHaveLength(2)
     expect(html).toContain('data-seconds="125"')
+    expect(html).toContain('alle 9:00')
   })
 
   it('mantiene titoli, grassetto, timestamp e link YouTube', () => {

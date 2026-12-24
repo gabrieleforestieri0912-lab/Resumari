@@ -150,12 +150,21 @@ function linkifyTimestampsForMarkdown(text: string, transcript?: TimedSegment[] 
   if (!text) return text;
   const aligned = alignTimestampsInMarkdown(text, transcript ?? null);
   return aligned.replace(
-    /\[(\d{1,3}:\d{2}(?::\d{2})?)([^\]]*?)\]|(\d{1,3}:\d{2}(?::\d{2})?)/g,
-    (_match, bracketTime, _bracketLabel, bareTime) => {
-      const time = bracketTime || bareTime;
-      return `[${time}](timestamp:${parseTimeToSeconds(time)})`;
-    },
+    /\[(\d{1,3}:\d{2}(?::\d{2})?)[^\]]*?\]/g,
+    (_match, time) => `[${time}](timestamp:${parseTimeToSeconds(time)})`,
   );
+}
+
+/**
+ * Sposta il player via API JS (postMessage), senza ricaricarlo. Serve anche
+ * quando si ritocca lo stesso timestamp: ?start= non cambia e l'iframe resta fermo.
+ */
+function seekPlayer(seconds: number) {
+  const frame = document.querySelector<HTMLIFrameElement>('aside iframe[src*="youtube.com/embed/"]');
+  const send = (func: string, args: unknown[]) =>
+    frame?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+  send("seekTo", [Math.floor(seconds), true]);
+  send("playVideo", []);
 }
 
 /**
@@ -262,6 +271,8 @@ function ChatContent() {
   const [currentFileContext, setCurrentFileContext] = useState("");
   const [currentVideoId, setCurrentVideoId] = useState<any>(null);
   const [currentVideoStartTime, setCurrentVideoStartTime] = useState(0);
+  // Sotto lg il player è nascosto finché non si tocca un timestamp.
+  const [isMobileVideoOpen, setIsMobileVideoOpen] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [displayedText, setDisplayedText] = useState("");
   const [currentAIMessageIndex, setCurrentAIMessageIndex] = useState<any>(null);
@@ -550,7 +561,14 @@ function ChatContent() {
       if (target) {
         const seconds = parseInt(target.dataset.seconds || "0", 10);
         if (!isNaN(seconds)) {
+          const links = () => [...document.querySelectorAll(".timestamp-link")];
+          const position = links().indexOf(target);
           setCurrentVideoStartTime(seconds);
+          seekPlayer(seconds);
+          setIsMobileVideoOpen(true);
+          // Il video restringe la chat: il timestamp toccato deve restare in vista.
+          // Si ricerca per posizione perché il markdown ricrea i bottoni a ogni render.
+          setTimeout(() => links()[position]?.scrollIntoView({ block: "nearest" }), 0);
         }
       }
     };
@@ -1646,17 +1664,7 @@ function ChatContent() {
    */
   const handleSeekTo = (seconds: number) => {
     setCurrentVideoStartTime(seconds);
-    // Salta davvero al secondaggio via API JS del player (postMessage seekTo):
-    // il video non ricarica, si sposta. Se il player non risponde, resta il
-    // fallback del ricaricamento iframe con ?start=.
-    const secs = Math.floor(seconds);
-    const frame = document.querySelector(
-      'aside iframe[src*="youtube.com/embed/"]',
-    ) as HTMLIFrameElement | null;
-    frame?.contentWindow?.postMessage(
-      JSON.stringify({ event: "command", func: "seekTo", args: [secs, true] }),
-      "*",
-    );
+    seekPlayer(seconds);
   };
 
   /**
@@ -1880,7 +1888,7 @@ function ChatContent() {
             type="button"
             data-seconds={seconds}
             title={`Vai al secondo ${seconds} del video`}
-            className="timestamp-link bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded-md font-mono font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors cursor-pointer inline-flex items-center gap-1"
+            className="timestamp-link scroll-my-8 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 px-1.5 py-0.5 rounded-md font-mono font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors cursor-pointer inline-flex items-center gap-1"
           >
             <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="currentColor" className="text-purple-500 dark:text-purple-400 shrink-0"><path d="m7 4 12 8-12 8V4z" /></svg>
             {children}
@@ -1914,7 +1922,7 @@ function ChatContent() {
 
   return (
     <div className="flex h-screen bg-white dark:bg-zinc-950 overflow-hidden">
-      <div className="max-w-[1600px] mx-auto w-full h-screen flex">
+      <div className="max-w-[1600px] mx-auto w-full h-screen flex flex-col lg:flex-row">
         <AnimatePresence mode="wait">
         {isLeftSidebarOpen && (
           <motion.div
@@ -1961,7 +1969,7 @@ function ChatContent() {
         </button>
       )}
 
-      <main className="flex-1 flex flex-col relative min-w-0 bg-white dark:bg-zinc-950">
+      <main className="flex-1 flex flex-col relative min-w-0 min-h-0 bg-white dark:bg-zinc-950">
         {!hasStartedChat ? (
           <div className="flex-1 flex items-center justify-center p-4">
             <div className="w-full max-w-xl md:scale-90 origin-center">
@@ -2630,6 +2638,8 @@ function ChatContent() {
           handleFileUpload={handleFileUpload}
           messages={messages}
           handleSeekTo={handleSeekTo}
+          isMobileOpen={isMobileVideoOpen}
+          onMobileClose={() => setIsMobileVideoOpen(false)}
           formatTimestamp={formatTimestamp}
         />
       )}

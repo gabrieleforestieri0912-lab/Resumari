@@ -28,12 +28,10 @@ const CAMERA_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="13" heig
 
 function formatTimestampLinks(text: string, videoId?: string | null): string {
   if (!videoId || !text) return text;
-  // `[MM:SS Titolo]` oppure MM:SS nudo: il bottone mostra solo il secondaggio.
-  // Una sola passata, altrimenti il tempo dentro un bottone già creato
-  // verrebbe trasformato di nuovo.
-  const regex = /\[(\d{1,2}:\d{2}(?::\d{2})?)[^\]]*?\]|(\d{1,2}:\d{2}(?::\d{2})?)(?![^<]*>)/g;
-  return text.replace(regex, (_, bracketed, plain) => {
-    const time = bracketed || plain;
+  // `[MM:SS Titolo]`: il bottone mostra solo il secondaggio. Un MM:SS nudo è
+  // un orario citato nel testo, non un punto del video.
+  const regex = /\[(\d{1,2}:\d{2}(?::\d{2})?)[^\]]*?\]/g;
+  return text.replace(regex, (_, time) => {
     const seconds = parseTimeToSeconds(time);
     return `<button type="button" class="timestamp-link inline-flex items-center gap-1.5 px-2 py-1 my-0.5 rounded-lg bg-red-50 border border-red-200 font-bold text-xs hover:bg-red-100 transition-colors cursor-pointer align-middle" data-seconds="${seconds}" data-videoid="${videoId}" title="Vai a ${time}">${CAMERA_ICON_SVG}<span class="font-mono text-red-700">${time}</span></button>`;
   });

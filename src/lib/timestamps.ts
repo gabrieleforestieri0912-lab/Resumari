@@ -340,7 +340,18 @@ function firstSegmentIndexAtOrAfter(index: TranscriptIndex, seconds: number): nu
 
 // `[MM:SS Titolo]`, `[HH:MM:SS Titolo]` o un `MM:SS` spaiato.
 const BRACKET_TS = /\[(\d{1,3}:[0-5]?\d(?::[0-5]?\d)?)([^\]]*)\]/g;
-const BARE_TS = /(^|[^\d:[])\b(\d{1,3}:[0-5]?\d)\b(?![\]":])/g;
+const BRACKET_OR_BARE_TS = new RegExp(
+  `${BRACKET_TS.source}|(?<![\\d:[])\\b(\\d{1,3}:[0-5]?\\d(?::[0-5]?\\d)?)\\b(?![\\]":])`,
+  "g",
+);
+
+/** Ora del giorno ("sono le 10:00", "ore 9:30", "10:00 am"), non un punto del video. */
+function isClockTime(index: TranscriptIndex | null, time: string, before: string, after: string): boolean {
+  if (/(?:^|[^\p{L}])(?:ore|le|las)\s+$/iu.test(before) || /^\s?[ap]\.?m\b/i.test(after)) return true;
+  // L'orario è pronunciato nel video: "alle 9:00" è una citazione.
+  const spoken = new RegExp(`(?<![\\d:])${time}(?![\\d:])`);
+  return index !== null && index.segments.some((s) => spoken.test(s.text));
+}
 
 /** Marker di timestamp: usati per non far trapelare i timestamp vicini nel contesto. */
 const TS_MARKER_GLOBAL = /\[\d{1,3}:[0-5]?\d(?::[0-5]?\d)?[^\]]*\]/g;
@@ -729,14 +740,14 @@ export function alignTimestampsInMarkdown(
     return hit ? render(hit.seconds) : "";
   };
 
-  let out = markdown.replace(BRACKET_TS, (full, timeStr, label, offset) =>
-    replaceMarker(full, timeStr, label || "", offset),
-  );
-
-  out = out.replace(BARE_TS, (full, beforeChar, timeStr, offset) => {
-    const rewritten = replaceMarker(timeStr, timeStr, "", offset);
-    // Un timestamp nudo resta nudo: senza etichetta niente parentesi.
-    return `${beforeChar}${rewritten.replace(/^\[([^\]\s]+)\]$/, "$1")}`;
+  // Una sola passata: gli offset restano quelli di `markdown` e gli orari dentro
+  // un'etichetta non vengono toccati. I tempi nudi verificati escono tra
+  // parentesi: solo quelli tra parentesi diventano link.
+  const out = markdown.replace(BRACKET_OR_BARE_TS, (full, timeStr, label, bareTime, offset) => {
+    if (!bareTime) return replaceMarker(full, timeStr, label || "", offset);
+    const before = markdown.slice(Math.max(0, offset - 12), offset);
+    const after = markdown.slice(offset + full.length, offset + full.length + 6);
+    return isClockTime(index, bareTime, before, after) ? full : replaceMarker(full, bareTime, "", offset);
   });
 
   // Spaziature residui lasciati dalla rimozione dei marker.

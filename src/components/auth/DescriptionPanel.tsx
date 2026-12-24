@@ -11,7 +11,7 @@ interface DescriptionPanelProps {
 const content = {
   login: {
     panelTitle: { it: "L'intelligenza artificiale al servizio del tuo tempo.", en: "AI at the service of your time." },
-    panelDesc: { it: 'Unisciti a migliaia di professionisti che utilizzano Resumari per analizzare video, documenti e testi in pochi secondi.', en: 'Join thousands of professionals using Resumari to analyze videos, documents and texts in seconds.' },
+    panelDesc: { it: 'Analizza video, documenti e testi in pochi secondi, con i riferimenti al punto esatto del video.', en: 'Analyze videos, documents and texts in seconds, with links to the exact moment in the video.' },
   },
   register: {
     panelTitle: { it: 'Crea riassunti in secondi, non in ore.', en: 'Create summaries in seconds, not hours.' },

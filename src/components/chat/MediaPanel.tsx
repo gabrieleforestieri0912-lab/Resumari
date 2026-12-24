@@ -1,4 +1,4 @@
-import { Upload, Scissors } from "lucide-react";
+import { Upload, Scissors, X } from "lucide-react";
 import { RefObject, SVGProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // Dopo un'interazione manuale con la lista, l'auto-scroll resta in pausa per questo tempo.
@@ -42,6 +42,9 @@ interface MediaPanelProps {
   messages: Message[];
   handleSeekTo: (time: number) => void;
   formatTimestamp: (time: number) => string;
+  /** Sotto lg il pannello mostra solo il video, sopra la chat, dopo il tocco su un timestamp. */
+  isMobileOpen: boolean;
+  onMobileClose: () => void;
 }
 
 export default function MediaPanel({
@@ -51,7 +54,9 @@ export default function MediaPanel({
   handleFileUpload,
   messages,
   handleSeekTo,
-  formatTimestamp
+  formatTimestamp,
+  isMobileOpen,
+  onMobileClose
 }: MediaPanelProps) {
   // Dimensione dei segmenti di trascrizione (3s – 30s), scelta con lo slider.
   const [segmentSeconds, setSegmentSeconds] = useState(10);
@@ -165,11 +170,32 @@ export default function MediaPanel({
     return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `0:${s.toString().padStart(2, "0")}`;
   }
 
+  const closeOnMobile = () => {
+    // Il player resta montato: senza pausa continuerebbe a suonare nascosto.
+    iframeRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+      "*",
+    );
+    onMobileClose();
+  };
+
   return (
-    <aside className="hidden lg:flex w-96 border-l border-gray-100 dark:border-zinc-800 flex-col bg-gray-50/50 dark:bg-zinc-900/50 overflow-y-auto shrink-0 h-full">
-      <div className="p-6">
-        <div className="space-y-8">
-          <div className="aspect-video w-full rounded-xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-xl shadow-gray-200/50 dark:shadow-none group relative">
+    <aside className={`${isMobileOpen && currentVideoId ? "flex" : "hidden"} lg:flex order-first lg:order-none w-full lg:w-96 border-b lg:border-b-0 lg:border-l border-gray-100 dark:border-zinc-800 flex-col bg-gray-50/50 dark:bg-zinc-900/50 overflow-y-auto shrink-0 lg:h-full`}>
+      {/* Spazio a sinistra: qui sopra c'è il pulsante fisso del menu. */}
+      <div className="lg:hidden flex items-center justify-between pl-20 pr-4 pt-4 pb-3">
+        <span className="text-sm font-bold text-gray-900 dark:text-zinc-100">Video</span>
+        <button
+          type="button"
+          onClick={closeOnMobile}
+          aria-label="Chiudi video"
+          className="p-2.5 rounded-lg text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+        >
+          <X size={18} />
+        </button>
+      </div>
+      <div className="px-4 pb-4 lg:p-6">
+        <div className="lg:space-y-8">
+          <div className="aspect-video max-lg:max-h-[40vh] w-full rounded-xl bg-white dark:bg-zinc-900 border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-xl shadow-gray-200/50 dark:shadow-none group relative">
             {currentVideoId ? (
               <iframe
                 key={currentVideoId}
@@ -226,7 +252,7 @@ export default function MediaPanel({
           )}
 
           {currentVideoId && fullTranscript && fullTranscript.length > 0 && (
-            <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-lg">
+            <div className="hidden lg:block bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 overflow-hidden shadow-lg">
               <div className="p-4 border-b border-gray-100 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-800/60">
                 <p className="text-xs font-black text-purple-600 uppercase tracking-widest">
                   Trascrizione

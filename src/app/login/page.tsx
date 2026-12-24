@@ -428,7 +428,7 @@ function AuthPageContent() {
       title: locale === 'it' ? 'Bentornato.' : 'Welcome back.',
       desc: locale === 'it' ? 'Inserisci le tue credenziali per accedere.' : 'Enter your credentials to access your account.',
       panelTitle: locale === 'it' ? "L'intelligenza artificiale al servizio del tuo tempo." : "AI at the service of your time.",
-      panelDesc: locale === 'it' ? 'Unisciti a migliaia di professionisti che utilizzano Resumari per analizzare video, documenti e testi in pochi secondi.' : 'Join thousands of professionals using Resumari to analyze videos, documents and texts in seconds.',
+      panelDesc: locale === 'it' ? 'Analizza video, documenti e testi in pochi secondi, con i riferimenti al punto esatto del video.' : 'Analyze videos, documents and texts in seconds, with links to the exact moment in the video.',
       form: <LoginForm locale={locale} onSwitch={switchMode} />,
     },
     {

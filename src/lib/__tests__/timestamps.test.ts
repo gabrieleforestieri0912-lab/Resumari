@@ -131,6 +131,21 @@ describe('alignTimestampsInMarkdown', () => {
     expect(seconds).toBeLessThan(120)
   })
 
+  it('gli orari del giorno restano come scritti e non diventano timestamp', () => {
+    // Caso reale: "Non sono ancora le 10:00" veniva mostrato come "le 57:00".
+    const spoken = [...transcript, { text: 'ha cambiato la gomma e alle 9:00 è uscito', time: 200, duration: 5 }]
+    const text = '[01:00 Reti neurali] Le reti neurali imparano dai dati. Non sono ancora le 10:00, e alle 9:00 è uscito di casa.'
+    const out = alignTimestampsInMarkdown(text, spoken)
+    expect(out).toContain('Non sono ancora le 10:00, e alle 9:00 è uscito')
+    expect(out).not.toMatch(/\[(10|9):00/)
+    expect(alignTimestampsInMarkdown('Sono le 10:00 del mattino.', null)).toBe('Sono le 10:00 del mattino.')
+  })
+
+  it('un tempo nudo verificato esce tra parentesi, così solo lui diventa link', () => {
+    const out = alignTimestampsInMarkdown('Le reti neurali imparano dai dati. 01:00', transcript)
+    expect(out).toMatch(/\[1:\d{2}\]/)
+  })
+
   it('non tocca gli URL con query string', () => {
     const text = 'Guarda https://www.youtube.com/watch?v=DHjqpvDnNGE?t=90 per il dettaglio'
     const out = alignTimestampsInMarkdown(text, transcript)
