@@ -140,6 +140,16 @@ describe('/api/subscription', () => {
     expect(stripeMock.subscriptions.retrieve).not.toHaveBeenCalled()
   })
 
+  it('ignora gli abbonamenti di altri progetti sullo stesso account Stripe', async () => {
+    const altro = sub('sub_altro', { metadata: { userId: '42' } })
+    setup(null, altro)
+    const db = mockClient({ users: { data: null, error: { code: '22P02' } } })
+    state.client = db.client
+    const res = await webhook('invoice.paid', { billing_reason: 'subscription_create', subscription: 'sub_altro' })
+    expect(res.status).toBe(200)
+    expect(updates(db)).toEqual([])
+  })
+
   it('401 senza login, 400 senza una scelta esplicita', async () => {
     expect((await subscriptionPOST(mockPostRequest({}))).status).toBe(400)
     userMock.mockResolvedValue(null)

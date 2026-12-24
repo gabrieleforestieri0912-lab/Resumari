@@ -48,7 +48,8 @@ async function activateSubscription(subscriptionId: string, fallbackUserId?: str
     .select('stripe_subscription_id')
     .eq('id', userId)
     .maybeSingle();
-  if (error) throw error;
+  // 22P02: id non UUID, cioè un abbonamento di un altro progetto dello stesso account Stripe.
+  if (error && error.code !== '22P02') throw error;
   if (!user) {
     console.error(`Abbonamento ${subscriptionId} pagato da un utente inesistente`);
     return;
