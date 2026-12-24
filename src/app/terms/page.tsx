@@ -79,7 +79,7 @@ export default function TermsOfService() {
             <ul className="list-disc pl-6 space-y-2">
               <li>
                 Resumari offre un piano gratuito con funzionalità limitate e piani a
-                pagamento (Pro e Business) con funzionalità avanzate.
+                pagamento (Standard, Pro Pack e Business) con funzionalità avanzate.
               </li>
               <li>
                 I pagamenti vengono elaborati tramite Stripe. Gli abbonamenti si
