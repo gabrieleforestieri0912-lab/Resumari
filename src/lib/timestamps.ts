@@ -501,6 +501,7 @@ export const TS_PROMPT_RULES =
   'Puoi citare SOLO tempi che compaiono già in quelle righe: non inventarli, non arrotondarli, non stimarli dal punto del video.' +
   ' Se la riga non indica chiaramente quando inizia quanto stai descrivendo, scrivi il momento solo per i passaggi di cui sei sicuro.' +
   ' Meglio nessun timestamp che uno sbagliato: un link che porta nel punto sbagliato fa perdere tempo alla persona che legge.' +
+  '\nIl titolo dentro le parentesi è sempre una citazione: copia da 3 a 7 parole consecutive della trascrizione, nella LINGUA ORIGINALE del video, anche se rispondi in un\u2019altra lingua (video in inglese: [1:13 we know the game and we\u2019re], non [1:13 conosciamo il gioco]). Non tradurlo e non riassumerlo: la spiegazione in italiano va fuori dalle parentesi.' +
   '\nDel video conosci SOLO titolo, canale e trascrizione: non vedi le immagini. Non descrivere inquadrature, luoghi, gesti, aspetto o toni di voce, e non aggiungere trama, date o fatti che ricordi da altre fonti, nemmeno se il video è famoso.' +
   ' Se la trascrizione è breve, la risposta dev\u2019essere breve: questa regola vale più di qualsiasi lunghezza minima o numero di timestamp richiesto.';
 
@@ -654,6 +655,8 @@ export function alignTimestampsInMarkdown(
   options: AlignOptions = {},
 ): string {
   if (!markdown) return markdown;
+  // Parentesi chiusa due volte dal modello: "[0:01] titolo]" → "[0:01 titolo]".
+  markdown = markdown.replace(/\[(\d{1,3}:[0-5]?\d(?::[0-5]?\d)?)\][ \t]*([^[\]\n]{1,120})\]/g, "[$1 $2]");
   const hasTranscript = Array.isArray(segments) && segments.length > 0;
   const index = hasTranscript ? getTranscriptIndex(segments!) : null;
 

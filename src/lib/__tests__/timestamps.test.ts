@@ -381,6 +381,11 @@ describe('frase citata dentro un blocco da 15 secondi', () => {
       .toBe('- [0:05] the cool thing about these guys: osservazione.')
   })
 
+  it('ricompone una parentesi chiusa due volte', () => {
+    expect(alignTimestampsInMarkdown('[0:01] the cool thing about these guys] La **proboscide**.', zoo))
+      .toBe('[0:05 the cool thing about these guys] La **proboscide**.')
+  })
+
   it('riconosce anche una citazione accorciata, in un’altra lingua', () => {
     const es: TimedSegment[] = [
       { time: 99, text: 'el corazón de los agujeros negros.' },
