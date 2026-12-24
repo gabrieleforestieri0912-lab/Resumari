@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { getServiceClient, TABLES } from '@/lib/supabase';
+import { changePassword } from '@/lib/db';
 import { hashResetToken } from '@/lib/session-token';
 
 /**
@@ -50,18 +51,10 @@ export async function POST(request: Request) {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
     // Aggiorna la password e rimuove il token di reset per renderlo inutilizzabile
-    await client
-      .from(TABLES.USERS)
-      .update({
-        password: hashedPassword,
-        reset_token: null,
-        reset_token_expiry: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', user.id);
+    await changePassword(user.id, hashedPassword, { reset_token: null, reset_token_expiry: null });
 
     return NextResponse.json({
-      message: 'Password aggiornata con successo. Ora puoi effettuare il login.'
+      message: 'Password aggiornata con successo. Le chiavi API e i collegamenti MCP sono stati revocati. Ora puoi effettuare il login.'
     });
   } catch (error) {
     console.error('Reset password error:', error);

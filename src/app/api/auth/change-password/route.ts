@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getServiceClient, TABLES } from '@/lib/supabase';
+import { changePassword } from '@/lib/db';
 import { getAuthenticatedUser } from '@/lib/auth';
 
 /**
@@ -47,16 +47,7 @@ export async function POST(request: Request) {
     // Cripta la nuova password prima del salvataggio
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    const client = getServiceClient();
-
-    // Aggiorna la password nel database Supabase
-    await client
-      .from(TABLES.USERS)
-      .update({
-        password: hashedPassword,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', user.id);
+    await changePassword(user.id, hashedPassword);
 
     return NextResponse.json({
       message: 'Password aggiornata con successo'

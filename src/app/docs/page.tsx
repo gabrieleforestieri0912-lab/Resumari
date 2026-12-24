@@ -576,7 +576,8 @@ export default function DocsPage() {
             <List>
               <li>
                 <strong className="font-medium">Accesso</strong>: email e password oppure Google. Se dimentichi
-                la password, dalla pagina di accesso ricevi un link per impostarne una nuova.
+                la password, dalla pagina di accesso ricevi un link per impostarne una nuova. Quando la password
+                cambia, le chiavi API vengono revocate e i collegamenti MCP vanno rifatti.
               </li>
               <li>
                 <strong className="font-medium">Impostazioni</strong>: password, lingua

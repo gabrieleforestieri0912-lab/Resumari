@@ -408,6 +408,11 @@ export default function Settings() {
                 className="px-5 py-6 bg-gray-50/50 dark:bg-zinc-900/50"
               >
                 <form onSubmit={handlePasswordChange} className="space-y-4 max-w-sm">
+                  <p className="text-xs text-gray-500 dark:text-zinc-400">
+                    {locale === 'it'
+                      ? 'Cambiando password esci da tutti i dispositivi. Le chiavi API vengono revocate e i collegamenti MCP vanno rifatti.'
+                      : 'Changing your password signs you out everywhere. API keys are revoked and MCP connections must be set up again.'}
+                  </p>
                   {passwordMessage.text && (
                     <div className={`p-3 rounded-xl text-xs font-bold ${passwordMessage.type === 'error' ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400' : 'bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400'}`}>
                       {passwordMessage.text}

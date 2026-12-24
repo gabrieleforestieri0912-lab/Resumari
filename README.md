@@ -71,7 +71,7 @@ Tutte le variabili sono documentate in [`.env.example`](.env.example). Le essenz
 - `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `GOOGLE_CLIENT_ID/SECRET`
 - `NEXT_PUBLIC_APP_URL` — dominio pubblico: deve combaciare con l'host del sito, altrimenti
   l'issuer OAuth non corrisponde e i client MCP non si autenticano
-- `SUPPORT_EMAIL` — obbligatoria in produzione (senza questa il codice ricade su un indirizzo personale)
+- `SUPPORT_EMAIL` (opzionale) — riceve i messaggi della pagina Supporto, default `gabriele.forestieri0912@gmail.com`
 - `MCP_OAUTH_REDIRECT_URIS` (opzionale) — callback OAuth remoti autorizzati, separati da virgole
 
 ### API key, API REST e MCP

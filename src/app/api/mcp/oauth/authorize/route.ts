@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/auth'
 import { escapeHtml } from '@/lib/demo-html'
 import { isAllowedRedirectUri, issuerFromRequest, signAuthCode } from '@/lib/mcp-oauth'
+import { passwordFingerprint } from '@/lib/session-token'
 
 /**
  * Endpoint di autorizzazione OAuth (authorization code + PKCE).
@@ -75,6 +76,7 @@ async function authorize(request: Request, approved: boolean) {
     clientId,
     redirectUri,
     codeChallenge,
+    pv: passwordFingerprint(user.password),
   })
 
   const callbackUrl = new URL(redirectUri, issuer)

@@ -14,7 +14,7 @@ import { POST as tokenPOST } from '@/app/api/mcp/oauth/token/route'
 import { POST as registerPOST } from '@/app/api/mcp/oauth/register/route'
 import { GET as configGET } from '@/app/api/mcp/oauth/config/route'
 import { GET as protectedResourceGET } from '@/app/api/mcp/oauth/protected-resource/route'
-import { signAuthCode, verifyAuthCode, verifyPkce, isAllowedRedirectUri } from '@/lib/mcp-oauth'
+import { signAuthCode, verifyAccessToken, verifyAuthCode, verifyPkce, isAllowedRedirectUri } from '@/lib/mcp-oauth'
 
 const ORIGIN = 'https://resumari.vercel.app'
 const REDIRECT = 'http://localhost:6274/oauth/callback'
@@ -113,6 +113,7 @@ describe('GET /api/mcp/oauth/authorize', () => {
     expect(location.searchParams.get('state')).toBe('xyz')
     const payload = verifyAuthCode(location.searchParams.get('code')!, { redirectUri: REDIRECT })
     expect(payload.userId).toBe('u1')
+    expect(payload.pv).toBeTruthy()
   })
 })
 
@@ -131,7 +132,7 @@ describe('POST /api/mcp/oauth/token', () => {
 
   it('scambia il codice con un access token quando il PKCE combacia', async () => {
     const { verifier, challenge } = pkce()
-    const code = signAuthCode({ userId: 'u1', email: 'a@b.c', redirectUri: REDIRECT, codeChallenge: challenge })
+    const code = signAuthCode({ userId: 'u1', email: 'a@b.c', redirectUri: REDIRECT, codeChallenge: challenge, pv: 'impronta' })
     const res = await tokenPOST(new Request(`${ORIGIN}/api/mcp/oauth/token`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -140,7 +141,7 @@ describe('POST /api/mcp/oauth/token', () => {
     const body = await res.json()
     expect(res.status).toBe(200)
     expect(body.token_type).toBe('Bearer')
-    expect(body.access_token).toBeTruthy()
+    expect(verifyAccessToken(body.access_token).pv).toBe('impronta')
   })
 
   it('accetta il formato form previsto dallo standard OAuth', async () => {

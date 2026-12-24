@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { getServiceClient, TABLES } from '@/lib/supabase';
+import { changePassword } from '@/lib/db';
 import { getAuthenticatedUser } from '@/lib/auth';
 
 /**
@@ -33,8 +33,6 @@ export async function PUT(request: Request) {
       );
     }
 
-    const client = getServiceClient();
-
     // Confronta la password fornita con l'hash salvato nel DB
     const isPasswordValid = await bcrypt.compare(currentPassword, user.password || '');
     if (!isPasswordValid) {
@@ -46,10 +44,7 @@ export async function PUT(request: Request) {
 
     // Cripta la nuova password e aggiorna il profilo utente
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await client
-      .from(TABLES.USERS)
-      .update({ password: hashedPassword, updated_at: new Date().toISOString() })
-      .eq('id', user.id);
+    await changePassword(user.id, hashedPassword);
 
     return NextResponse.json({ message: 'Password aggiornata con successo' });
   } catch (error) {

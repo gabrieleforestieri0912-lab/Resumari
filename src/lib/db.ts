@@ -68,6 +68,22 @@ export async function updateUser(id: string, updates: Partial<User>) {
 }
 
 /**
+ * Cambia la password e revoca le chiavi API. Sessioni e token MCP decadono da
+ * soli perché contengono l'impronta della password precedente.
+ * Le chiavi vengono prima: se la revoca fallisce la password resta quella di
+ * prima e l'utente può riprovare.
+ */
+export async function changePassword(id: string, passwordHash: string, updates: Partial<User> = {}) {
+  const { error } = await getServiceClient()
+    .from(TABLES.API_KEYS)
+    .update({ revoked: true })
+    .eq('user_id', id)
+    .eq('revoked', false)
+  if (error) throw error
+  await updateUser(id, { ...updates, password: passwordHash })
+}
+
+/**
  * Elimina definitivamente un utente dal sistema.
  */
 export async function deleteUser(id: string) {

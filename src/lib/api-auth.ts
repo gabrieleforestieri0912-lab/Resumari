@@ -143,7 +143,9 @@ export async function authenticateApiRequest(request: Request): Promise<ApiAuthR
   let pv: string | undefined
   try {
     // Token OAuth MCP.
-    userId = verifyAccessToken(token).userId
+    const access = verifyAccessToken(token)
+    userId = access.userId
+    pv = access.pv
   } catch {
     // JWT di sessione emesso da /api/auth/register e /api/auth/login.
     const session = verifySessionToken(token)

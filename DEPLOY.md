@@ -32,7 +32,7 @@ incorporate al momento della build):
 | `STRIPE_SECRET_KEY` | chiave **live** (sk_live_...) |
 | `STRIPE_WEBHOOK_SECRET` | whsec_ dell'endpoint webhook di produzione |
 | `RESEND_API_KEY` | chiave Resend |
-| `SUPPORT_EMAIL` | `support@resumari.com` — **obbligatoria**: se non impostata il codice usa il fallback su un indirizzo personale |
+| `SUPPORT_EMAIL` | *(opzionale)* chi riceve i messaggi della pagina Supporto — default `gabriele.forestieri0912@gmail.com` |
 
 ## 3. Dopo il deploy
 

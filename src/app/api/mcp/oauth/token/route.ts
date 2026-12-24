@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'invalid_grant', error_description: 'code_verifier non valido' }, { status: 400 })
     }
 
-    const accessToken = signAccessToken({ userId: payload.userId, email: payload.email, clientId })
+    const accessToken = signAccessToken({ userId: payload.userId, email: payload.email, clientId, pv: payload.pv })
 
     return NextResponse.json({
       access_token: accessToken,

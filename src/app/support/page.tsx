@@ -65,6 +65,15 @@ export default function SupportPage() {
             Raccontaci com&apos;è andata con Resumari: segnalazioni, idee e
             suggerimenti ci aiutano a migliorare. Leggiamo ogni messaggio.
           </p>
+          <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+            Preferisci l&apos;email? Scrivi a{' '}
+            <a
+              href="mailto:gabriele.forestieri0912@gmail.com"
+              className="font-semibold text-purple-600 dark:text-purple-400 hover:underline break-all"
+            >
+              gabriele.forestieri0912@gmail.com
+            </a>
+          </p>
         </div>
 
         <div className="bg-gray-50 dark:bg-zinc-900 rounded-2xl sm:rounded-3xl p-6 sm:p-8 md:p-10 border border-gray-100 dark:border-zinc-800">

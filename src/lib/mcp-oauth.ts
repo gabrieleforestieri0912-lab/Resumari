@@ -31,6 +31,8 @@ type AuthCodePayload = {
   clientId?: string
   redirectUri: string
   codeChallenge: string
+  /** Impronta della password: se cambia, codice e token non valgono più. */
+  pv?: string
 }
 
 /**
@@ -114,7 +116,7 @@ export function verifyPkce(codeChallenge: string, codeVerifier: string): boolean
 }
 
 /** Firma il token d'accesso usato dai client MCP per autenticare le chiamate. */
-export function signAccessToken(params: { userId: string; email?: string; clientId?: string }) {
+export function signAccessToken(params: { userId: string; email?: string; clientId?: string; pv?: string }) {
   return jwt.sign({ typ: 'mcp_access', scope: 'mcp:read', ...params }, secret(), {
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
   })
@@ -122,7 +124,7 @@ export function signAccessToken(params: { userId: string; email?: string; client
 
 /** Verifica un token d'accesso MCP e ne restituisce il payload. */
 export function verifyAccessToken(token: string) {
-  const payload = jwt.verify(token, secret()) as { typ?: string; userId?: string }
+  const payload = jwt.verify(token, secret()) as { typ?: string; userId?: string; pv?: string }
   if (payload.typ !== 'mcp_access' || !payload.userId) throw new Error('invalid_token')
   return payload
 }
