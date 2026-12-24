@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { featureDetails, getFeatureBySlug, FEATURE_SLUGS } from '@/lib/features-detail'
+import { faqData } from '@/lib/faq'
 import { generateStaticParams } from '@/app/features/[slug]/page'
 
 /**
@@ -46,5 +47,10 @@ describe('pagine di dettaglio funzionalità', () => {
       expect(f.keyPoints.length, f.slug).toBeGreaterThan(0)
       expect(f.faqs.length, f.slug).toBeGreaterThan(0)
     }
+  })
+
+  it('i testi non promettono formati o piattaforme non supportati', () => {
+    const text = JSON.stringify([featureDetails, faqData])
+    expect(text).not.toMatch(/docx|pptx?\b|powerpoint|\bword\b|vimeo|loom|\bocr\b|50 lingue/i)
   })
 })

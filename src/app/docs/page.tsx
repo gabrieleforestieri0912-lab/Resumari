@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import DocsToc, { type TocItem } from "@/components/docs/DocsToc";
 import TimestampSpecimen from "@/components/docs/TimestampSpecimen";
 import { docsMono, MONO } from "@/components/docs/mono";
-import { CREDIT_COSTS, PLAN_LIMITS, PLAN_NAMES, PLAN_PRICES } from "@/lib/plans";
+import { ANNUAL_DISCOUNT, CREDIT_COSTS, PLAN_LIMITS, PLAN_NAMES, PLAN_PRICES } from "@/lib/plans";
 import { API_RATE_LIMIT_PER_MINUTE, KEY_PREFIX, MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
 
 export const metadata: Metadata = {
@@ -377,10 +377,8 @@ export default function DocsPage() {
           {/* ---------------------------------------------------------- */}
           <Section id="canali" title="Canali e playlist">
             <P>
-              Nel campo del video della chat puoi passare da{" "}
-              <strong className="font-medium">Singolo video</strong> a{" "}
-              <strong className="font-medium">Intero canale</strong> e incollare il link di un canale
-              (<C>/@nome</C>, <C>/channel/…</C> o <C>/user/…</C>). Dall’estensione Chrome, il bottone
+              La chat lavora su un video alla volta: l’analisi di interi canali lì non è ancora
+              disponibile. Dall’estensione Chrome, il bottone
               sull’intestazione di un canale apre la pagina <A href="/videos">Trascrizioni</A> e
               trascrive i suoi ultimi 10 video. Se il canale non si trova, la pagina te lo dice
               invece di restare vuota.
@@ -467,8 +465,8 @@ export default function DocsPage() {
                 credito per i prossimi addebiti.
               </li>
               <li>
-                Con il pagamento annuale paghi l’equivalente di dieci mesi invece di dodici; i crediti si
-                ricaricano comunque ogni mese.
+                Con il pagamento annuale risparmi circa il {ANNUAL_DISCOUNT}% rispetto a dodici mesi; i
+                crediti si ricaricano comunque ogni mese.
               </li>
               <li>
                 Quando i crediti finiscono, trascrizioni e chat si fermano fino al rinnovo o al

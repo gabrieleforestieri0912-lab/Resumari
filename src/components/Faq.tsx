@@ -4,34 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, HelpCircle } from "lucide-react";
 import Link from "next/link";
-
-interface FaqItem {
-  question: string;
-  answer: string;
-}
-
-const faqData: FaqItem[] = [
-  {
-    question: "Come funziona il riassunto video?",
-    answer:
-      "Basta incollare il link del video (es. da YouTube) nella barra di ricerca. La nostra IA analizza l'audio e il testo, estraendo i punti chiave per fornirti un riassunto conciso e strutturato in pochi secondi.",
-  },
-  {
-    question: "Quali tipi di file posso riassumere?",
-    answer:
-      "Oltre ai video, puoi caricare documenti di testo come PDF, DOCX e TXT, presentazioni PowerPoint e persino immagini contenenti testo (OCR). Il sistema processa il contenuto e genera un'analisi dettagliata.",
-  },
-  {
-    question: "C'è un limite di lunghezza per i riassunti?",
-    answer:
-      "No, la nostra tecnologia è scalabile. Gestiamo sia brevi clip che lunghe conferenze o corposi documenti legali, adattando la densità del riassunto per non perdere mai le informazioni cruciali.",
-  },
-  {
-    question: "Posso personalizzare il tono del riassunto?",
-    answer:
-      "Assolutamente. Dopo la generazione, puoi interagire con l'Agente AI per chiedere di cambiare il registro (es. più formale o più semplice), estrarre solo i dati tecnici o creare una lista di task operativi.",
-  },
-];
+import { faqData } from "@/lib/faq";
 
 export default function Faq() {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);

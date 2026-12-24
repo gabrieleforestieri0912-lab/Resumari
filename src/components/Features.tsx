@@ -24,16 +24,16 @@ interface Feature {
 
 const features: Feature[] = [
   {
-    title: "Riassunto Video Universale",
+    title: "Riassunto Video YouTube",
     description:
-      "Trasforma qualsiasi video, da YouTube a qualsiasi altra piattaforma, in un riassunto testuale chiaro e conciso. Supporta tutti i formati più comuni.",
+      "Incolla il link di un video YouTube e ottieni un riassunto chiaro, con timestamp che portano al momento esatto.",
     icon: <Video size={28} />,
     highlighted: true,
   },
   {
     title: "Sintesi di File & Foto",
     description:
-      "Carica documenti, presentazioni o foto con testo: il sistema estrae le informazioni chiave e le riassume per te.",
+      "Carica un PDF o un file TXT, oppure allega un'immagine in chat: l'AI ne estrae le informazioni chiave.",
     icon: <FileText size={24} />,
   },
   {
@@ -52,13 +52,13 @@ const features: Feature[] = [
   {
     title: "Analisi Multilingua",
     description:
-      "Trascrivi e riassumi contenuti in oltre 50 lingue diverse, superando ogni barriera linguistica.",
+      "Fai domande in italiano su video in altre lingue e chiedi il riassunto nella lingua che preferisci.",
     icon: <Globe size={24} />,
   },
   {
     title: "Esportazione Intelligente",
     description:
-      "Salva i tuoi risultati in PDF, Word o testo semplice e organizza la tua conoscenza facilmente.",
+      "Salva le conversazioni in TXT, JSON o Markdown, anche direttamente in una cartella del computer.",
     icon: <Download size={24} />,
   },
 ];

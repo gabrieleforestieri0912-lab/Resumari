@@ -1,13 +1,23 @@
 /* eslint-disable react-hooks/immutability */
 import { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check, Star, Zap, Sparkles, Building2, Gem, LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ToastProvider";
-import { ANNUAL_DISCOUNT, PLAN_PRICES } from "@/lib/plans";
+import { ANNUAL_DISCOUNT, PLAN_LIMITS, PLAN_PRICES } from "@/lib/plans";
 const getToken = (): string | null => {
   return typeof window !== "undefined" ? localStorage.getItem("token") : null;
 };
+
+// Le funzioni sono uguali per tutti: i piani cambiano solo nei crediti.
+const COMMON_FEATURES = [
+  "Trascrizioni e chat AI su video YouTube",
+  "Chat su PDF e file TXT",
+  "Esporta in TXT, JSON e Markdown",
+  "Accesso API e server MCP",
+];
+const PAID_FEATURES = ["Crediti ricaricati ogni mese", "Supporto via email"];
 
 interface Plan {
   name: string;
@@ -42,10 +52,8 @@ export default function Pricing() {
       color: "purple",
       description: "Perfetto per provare la potenza di Resumari senza impegno.",
       features: [
-        "10 Crediti omaggio",
-        "Trascrizioni base",
-        "Esporta in TXT",
-        "Supporto Community",
+        `${PLAN_LIMITS.free} crediti di prova`,
+        ...COMMON_FEATURES,
       ],
       buttonText: "Inizia Gratis",
       popular: false,
@@ -62,11 +70,9 @@ export default function Pricing() {
       description:
         "Per chi usa Resumari con costanza e vuole più spazio per trascrizioni e chat.",
       features: [
-        "1000 Crediti / mese",
-        "Crediti per trascrizioni e chat AI",
-        "Reset automatico ogni mese",
-        "Esporta in TXT e JSON",
-        "Supporto via email",
+        `${PLAN_LIMITS.standard} crediti al mese`,
+        ...COMMON_FEATURES,
+        ...PAID_FEATURES,
       ],
       buttonText: "Scegli Standard",
       popular: false,
@@ -84,12 +90,9 @@ export default function Pricing() {
       description:
         "Ideale per creatori e studenti che analizzano video quotidianamente.",
       features: [
-        "2500 Crediti / mese",
-        "Crediti per trascrizioni e chat AI",
-        "Reset automatico ogni mese",
-        "Formati avanzati (JSON, CSV, SRT)",
-        "Accesso API Beta",
-        "Supporto via email",
+        `${PLAN_LIMITS.pro} crediti al mese`,
+        ...COMMON_FEATURES,
+        ...PAID_FEATURES,
       ],
       buttonText: "Scegli Pro",
       popular: true,
@@ -108,11 +111,9 @@ export default function Pricing() {
       description:
         "Per chi analizza grandi quantità di video ogni mese.",
       features: [
-        "6000 Crediti / mese",
-        "Crediti per trascrizioni e chat AI",
-        "Reset automatico ogni mese",
-        "Fatturazione aziendale",
-        "Supporto via email",
+        `${PLAN_LIMITS.business} crediti al mese`,
+        ...COMMON_FEATURES,
+        ...PAID_FEATURES,
       ],
       buttonText: "Scegli Business",
       popular: true,
@@ -191,8 +192,8 @@ export default function Pricing() {
           transition={{ delay: 0.1 }}
           className="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto font-medium mb-10"
         >
-          Investi nel tuo tempo. Piani flessibili progettati per adattarsi alla
-          tua crescita.
+          Tutte le funzioni in ogni piano: scegli solo quanti crediti ti servono
+          ogni mese.
         </motion.p>
 
         <div className="flex items-center justify-center gap-4 mb-12">
@@ -289,7 +290,9 @@ export default function Pricing() {
               </ul>
 
               {plan.isFree ? (
-                <button className="group relative px-1 py-1 rounded-4xl bg-linear-to-r from-purple-600 to-red-600 hover:scale-[1.02] transition-all shadow-lg shadow-purple-500/25 cursor-pointer w-full">
+                <button
+                  onClick={() => router.push("/chat")}
+                  className="group relative px-1 py-1 rounded-4xl bg-linear-to-r from-purple-600 to-red-600 hover:scale-[1.02] transition-all shadow-lg shadow-purple-500/25 cursor-pointer w-full">
                   <span className="block px-7 py-2 bg-white dark:bg-zinc-950 text-gray-900 dark:text-white text-sm font-bold rounded-[1.8rem] transition-colors group-hover:bg-gray-50 dark:group-hover:bg-zinc-900">
                     {plan.buttonText}
                   </span>
@@ -312,9 +315,9 @@ export default function Pricing() {
       <div className="mt-12 text-center">
         <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">
           Hai bisogno di un piano personalizzato?{" "}
-          <button className="text-purple-600 font-bold hover:underline">
+          <Link href="/support" className="text-purple-600 font-bold hover:underline">
             Parla con noi
-          </button>
+          </Link>
         </p>
       </div>
     </section>
