@@ -113,7 +113,7 @@ src/
 ├── components/       # UI (auth, chat, hero, pricing, ...)
 ├── lib/              # logica (ai, db, auth, rate-limit, mcp-jobs, ...)
 supabase/migrations/  # migration SQL per Supabase
-public/               # risorse statiche, robots.txt, sitemap.xml
+public/               # risorse statiche, robots.txt, llms.txt
 ```
 
 ## Licenza

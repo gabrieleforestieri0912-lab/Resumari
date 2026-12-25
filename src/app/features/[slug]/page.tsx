@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AddToChromeButton from "@/components/AddToChromeButton";
+import Breadcrumb from "@/components/Breadcrumb";
+import JsonLd from "@/components/JsonLd";
+import { faqJsonLd, pageMetadata } from "@/lib/seo";
 import { featureDetails, getFeatureBySlug } from "@/lib/features-detail";
 import { Check, HelpCircle } from "lucide-react";
 
@@ -19,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const f = getFeatureBySlug(slug);
   if (!f) return {};
-  return { title: `${f.title} | Resumari`, description: f.longDesc };
+  return pageMetadata({ title: f.seoTitle, description: f.seoDescription, path: `/features/${slug}` });
 }
 
 export default async function FeaturePage({ params }: { params: Promise<{ slug: string }> }) {
@@ -30,9 +33,11 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950">
+      <JsonLd data={faqJsonLd(f.faqs)} />
       <Navbar />
       <main className="pt-28 pb-16">
         <div className="max-w-4xl mx-auto px-6 text-center">
+          <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Funzionalità", href: "/features" }, { label: f.title }]} className="mb-8 justify-center" />
           <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-purple-600 to-red-600 flex items-center justify-center text-white mb-6">
             <Icon size={28} />
           </div>
@@ -52,7 +57,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
                 <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center text-purple-600 mb-4">
                   <HIcon size={20} />
                 </div>
-                <h3 className="font-black">{h.title}</h3>
+                <h2 className="font-black">{h.title}</h2>
                 <p className="text-sm text-gray-500 mt-2">{h.desc}</p>
               </div>
             );
@@ -85,6 +90,7 @@ export default async function FeaturePage({ params }: { params: Promise<{ slug: 
 
         <div className="max-w-4xl mx-auto px-6 mt-12 flex flex-wrap justify-center gap-3">
           <AddToChromeButton />
+          <Link href="/guide" className="px-7 py-3.5 rounded-2xl border border-gray-300 dark:border-zinc-700 font-black">Leggi le guide</Link>
           <Link href="/#pricing" className="px-7 py-3.5 rounded-2xl bg-purple-600 text-white font-black">Vedi prezzi</Link>
         </div>
       </main>

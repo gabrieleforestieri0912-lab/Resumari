@@ -1,20 +1,20 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import DocsToc, { type TocItem } from "@/components/docs/DocsToc";
 import TimestampSpecimen from "@/components/docs/TimestampSpecimen";
+import { pageMetadata } from "@/lib/seo";
 import { docsMono, MONO } from "@/components/docs/mono";
 import { ANNUAL_DISCOUNT, CREDIT_COSTS, PLAN_LIMITS, PLAN_NAMES, PLAN_PRICES } from "@/lib/plans";
 import { API_RATE_LIMIT_PER_MINUTE, KEY_PREFIX, MAX_API_KEYS_PER_USER } from "@/lib/api-keys";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Documentazione",
   description:
-    "Come usare Resumari: trascrivere e riassumere video YouTube, fare domande con timestamp verificati, usare documenti, estensione Chrome, crediti, API REST e server MCP.",
-  alternates: { canonical: "https://resumari.vercel.app/docs" },
-};
+    "Come usare Resumari: trascrivere e riassumere video YouTube, fare domande con timestamp verificati, caricare PDF, gestire i crediti, usare API e server MCP.",
+  path: "/docs",
+});
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://resumari.vercel.app").replace(/\/$/, "");
 
@@ -290,13 +290,13 @@ export default function DocsPage() {
             </P>
             <H3>Strumenti rapidi</H3>
             <P>
-              Sopra il campo di testo trovi una fila di scorciatoie: Trascrivi, Riassunto, Punti chiave,
+              Nel campo di testo trovi il menu Strumenti: Trascrivi, Riassunto, Punti chiave,
               Capitoli, Citazioni, Spiega semplice, Quiz, Flashcard, Cose da fare, Post social e In
               inglese. Ognuna scrive per te una richiesta pronta, che puoi modificare prima di inviarla.
             </P>
             <H3>Impegno dell’AI</H3>
             <P>
-              Il menu con l’indicatore accanto a “Nuova chat” sceglie quanto lavoro fa l’AI:{" "}
+              Il menu dell’impegno, dentro il campo di testo, sceglie quanto lavoro fa l’AI:{" "}
               <strong className="font-medium">Rapido</strong> per risposte brevi,{" "}
               <strong className="font-medium">Bilanciato</strong> per l’uso di tutti i giorni,{" "}
               <strong className="font-medium">Approfondito</strong> per analisi complete. Con più impegno

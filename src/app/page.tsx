@@ -1,25 +1,21 @@
 import HomePage from "../components/HomePage";
+import JsonLd from "@/components/JsonLd";
 import { faqData } from "@/lib/faq";
+import { faqJsonLd, pageMetadata } from "@/lib/seo";
 
-// FAQPage structured data mirrors the visible FAQ on the landing page, so
-// answer engines (Google AI Overviews, ChatGPT, Perplexity) can cite it.
-const faqJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  mainEntity: faqData.map(({ question, answer }) => ({
-    "@type": "Question",
-    name: question,
-    acceptedAnswer: { "@type": "Answer", text: answer },
-  })),
-};
+const home = pageMetadata({
+  title: "Riassumi e trascrivi video YouTube con l'AI | Resumari",
+  description:
+    "Incolla il link di un video YouTube e ottieni trascrizione, riassunto in italiano e risposte con il minuto esatto. Provalo gratis, senza registrazione.",
+  path: "/",
+});
+
+export const metadata = { ...home, title: { absolute: home.title as string } };
 
 export default function Home() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
+      <JsonLd data={faqJsonLd(faqData.map((f) => ({ q: f.question, a: f.answer })))} />
       <HomePage />
     </>
   );

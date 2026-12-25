@@ -20,6 +20,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   RefreshCw,
+  Play,
 } from "lucide-react";
 
 const DEMO_MESSAGE_LIMIT = 10;
@@ -98,6 +99,31 @@ function GeneratingIndicator() {
 }
 
 function YoutubeEmbed({ videoId, startTime }: { videoId: string; startTime?: number | null; onClose?: () => void }) {
+  // Il video di esempio mostra solo la copertina: il player pesa oltre 2 MB e
+  // partirebbe da solo a ogni visita. I video scelti dall'utente partono subito.
+  const [playExample, setPlayExample] = useState(false);
+  if (videoId === DEMO_EXAMPLE_VIDEO && startTime == null && !playExample) {
+    return (
+      <button
+        type="button"
+        onClick={() => setPlayExample(true)}
+        aria-label="Riproduci il video di esempio"
+        className="group relative block aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-xl"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+        <span className="absolute inset-0 m-auto flex h-12 w-[68px] items-center justify-center rounded-xl bg-red-600 text-white transition-transform group-hover:scale-105">
+          <Play size={22} fill="currentColor" />
+        </span>
+      </button>
+    );
+  }
+
   const src = startTime
     ? `https://www.youtube.com/embed/${videoId}?start=${startTime}&autoplay=1`
     : `https://www.youtube.com/embed/${videoId}?autoplay=1`;
@@ -546,7 +572,7 @@ export default function DemoSection() {
             <div className="bg-white dark:bg-zinc-900 rounded-2xl 2xl:rounded-3xl border border-gray-200 dark:border-zinc-800 shadow-xl shadow-purple-500/5 overflow-hidden">
               <div className="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
                 <span className="text-[11px] font-black text-gray-900 dark:text-gray-100 uppercase tracking-wider">
-                  Video in riproduzione
+                  Video
                 </span>
               </div>
               <div className="p-3">

@@ -8,9 +8,8 @@ import AddToChromeButton from "./AddToChromeButton";
 
 export default function Hero() {
   const containerVariants = {
-    hidden: { opacity: 0 },
+    hidden: {},
     visible: {
-      opacity: 1,
       transition: {
         staggerChildren: 0.2,
       },
@@ -18,9 +17,9 @@ export default function Hero() {
   };
 
   const itemVariants = {
-    hidden: { opacity: 0, y: 30 },
+    // Niente opacità: il testo deve vedersi prima che parta il JavaScript.
+    hidden: { y: 30 },
     visible: {
-      opacity: 1,
       y: 0,
       transition: { duration: 0.6, ease: "easeOut" as const },
     },
@@ -132,7 +131,7 @@ export default function Hero() {
           Smettila di rincorrere il tempo.{" "}
           <span className="relative inline-block">
             <span className="bg-clip-text text-transparent bg-linear-to-r from-purple-600 via-red-500 to-red-600">
-              Trascrivi ore di video
+              Trascrivi ore di YouTube
             </span>
 
           </span>
@@ -150,9 +149,8 @@ export default function Hero() {
           variants={itemVariants}
           className="mt-8 text-xl md:text-2xl text-gray-900 dark:text-gray-100 max-w-3xl leading-relaxed font-bold tracking-tight"
         >
-          Basta subire il <u>sovraccarico di informazioni</u>. La nostra IA distilla i
-          <u>concetti chiave</u> da <u>video YouTube</u> e <u>documenti infiniti</u>, consegnandoti
-          solo la <u>conoscenza che conta</u> per il tuo successo.
+          Resumari riassume e trascrive <u>video YouTube</u> e <u>PDF</u> con l&apos;AI. Incolla il
+          link: ricevi i <u>concetti chiave</u> in italiano, con il <u>minuto esatto</u> in cui se ne parla.
         </motion.p>
 
         {/* CTA Buttons */}
@@ -162,7 +160,6 @@ export default function Hero() {
         >
           <Link
             href="/chat"
-            aria-label="Inizia ora a riassumere i tuoi video gratuitamente"
             className="group flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-gray-950 dark:bg-black text-white font-black text-base transition-all transform hover:-translate-y-1 hover:shadow-2xl active:scale-95 shadow-xl shadow-gray-950/20"
           >
             Prova Gratis
@@ -173,7 +170,6 @@ export default function Hero() {
           </Link>
           <Link
             href="#demo"
-            aria-label="Guarda la demo di Resumari"
             className="group flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-white text-gray-950 font-black text-base transition-all transform hover:-translate-y-1 hover:shadow-2xl active:scale-95 shadow-xl shadow-gray-500/20"
           >
             Guarda la demo

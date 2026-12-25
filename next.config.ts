@@ -16,6 +16,16 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: import.meta.dirname,
   },
+  // Pagine personali o di accesso: raggiungibili, ma fuori dai motori di ricerca.
+  // L'intestazione funziona solo se robots.txt non le blocca.
+  async headers() {
+    return [
+      {
+        source: '/:page(chat|dashboard|videos|settings|profile|api-keys|login|signup|auth|resetpassword|welcome)/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+    ]
+  },
   async rewrites() {
     return [
       {

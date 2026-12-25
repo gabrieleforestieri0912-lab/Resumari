@@ -92,10 +92,26 @@ export default function Footer() {
             </li>
             <li>
               <Link
-                href="/#features"
+                href="/features"
                 className="transition-all hover:text-[#7b2ff7] hover:pl-1"
               >
                 Funzionalità
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/guide"
+                className="transition-all hover:text-[#7b2ff7] hover:pl-1"
+              >
+                Guide
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/tools"
+                className="transition-all hover:text-[#7b2ff7] hover:pl-1"
+              >
+                Strumenti gratuiti
               </Link>
             </li>
             <li>

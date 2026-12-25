@@ -202,6 +202,8 @@ export default function Pricing() {
           </span>
           <button
             onClick={() => setBillingCycle(prev => prev === "monthly" ? "annual" : "monthly")}
+            aria-label="Pagamento annuale"
+            aria-pressed={billingCycle === "annual"}
             className="relative w-14 h-7 rounded-full bg-gray-200 dark:bg-zinc-800 transition-colors focus:outline-none"
           >
             <motion.div

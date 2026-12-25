@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import JsonLd from "./JsonLd";
+import { SITE_URL } from "@/lib/seo";
 
 export interface BreadcrumbItem {
   label: string;
@@ -18,6 +20,18 @@ export default function Breadcrumb({
       aria-label="Breadcrumb"
       className={`flex items-center flex-wrap gap-1.5 text-sm ${className}`}
     >
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: items.map((item, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            name: item.label,
+            ...(item.href && { item: `${SITE_URL}${item.href}` }),
+          })),
+        }}
+      />
       {items.map((item, i) => {
         const isLast = i === items.length - 1;
         return (

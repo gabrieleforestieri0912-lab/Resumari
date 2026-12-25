@@ -1,4 +1,6 @@
 import { Inter } from "next/font/google";
+import JsonLd from "@/components/JsonLd";
+import { SITE_URL } from "@/lib/seo";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import PageTransition from "@/components/PageTransition";
@@ -18,10 +20,10 @@ const structuredData = [
   {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "@id": "https://resumari.vercel.app/#organization",
+    "@id": `${SITE_URL}/#organization`,
     name: "Resumari",
-    url: "https://resumari.vercel.app",
-    logo: "https://resumari.vercel.app/resumari.png",
+    url: SITE_URL,
+    logo: `${SITE_URL}/resumari.png`,
     description:
       "Piattaforma AI che riassume video YouTube, PDF e documenti con trascrizioni automatiche, riassunti intelligenti e chat interattiva.",
     knowsAbout: [
@@ -35,42 +37,41 @@ const structuredData = [
   {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    "@id": "https://resumari.vercel.app/#website",
-    url: "https://resumari.vercel.app",
+    "@id": `${SITE_URL}/#website`,
+    url: SITE_URL,
     name: "Resumari",
     description:
       "Riassumi video YouTube, PDF e documenti con l'intelligenza artificiale.",
     inLanguage: "it-IT",
-    publisher: { "@id": "https://resumari.vercel.app/#organization" },
+    publisher: { "@id": `${SITE_URL}/#organization` },
   },
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "@id": "https://resumari.vercel.app/#app",
+    "@id": `${SITE_URL}/#app`,
     name: "Resumari",
-    url: "https://resumari.vercel.app",
-    applicationCategory: "AIApplication",
+    url: SITE_URL,
+    applicationCategory: "MultimediaApplication",
     operatingSystem: "Web",
     description:
-      "Trasforma video YouTube, PDF e documenti in riassunti e trascrizioni con l'IA. Include estensione Chrome, server MCP e API pubblica.",
+      "Riassume e trascrive video YouTube e PDF con l'AI, in italiano, con timestamp verificati. Include API REST e server MCP.",
     offers: {
       "@type": "Offer",
       price: "0",
       priceCurrency: "EUR",
       description: "Piano gratuito con 10 crediti omaggio",
     },
-    publisher: { "@id": "https://resumari.vercel.app/#organization" },
+    publisher: { "@id": `${SITE_URL}/#organization` },
   },
 ];
 
 export const metadata = {
-  metadataBase: new URL('https://resumari.vercel.app'),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Resumari - AI Video & YouTube Summarizer | Trascrizione Video Automatica",
+    default: "Riassumi e trascrivi video YouTube con l'AI | Resumari",
     template: "%s | Resumari",
   },
-  description: "Trasforma video YouTube, PDF e documenti in riassunti intelligenti con l'IA. La soluzione professionale per trascrizioni video, analisi contenuti e produttività accelerata. Risparmia ore di visione con riassunti precisi.",
-  keywords: ["riassunto video AI", "trascrizione automatica", "youtube summarizer", "AI video analysis", "resumari", "riassunto intelligente", "trascrizione video", "analisi contenuti AI"],
+  description: "Incolla il link di un video YouTube e ottieni trascrizione, riassunto in italiano e risposte con il minuto esatto. Provalo gratis, senza registrazione.",
   authors: [{ name: "Resumari" }],
   creator: "Resumari",
   publisher: "Resumari",
@@ -87,32 +88,7 @@ export const metadata = {
       'max-snippet': -1,
     },
   },
-  openGraph: {
-    type: "website",
-    locale: "it_IT",
-    siteName: "Resumari",
-    title: "Resumari - AI Video & YouTube Summarizer",
-    description: "Trasforma video YouTube, PDF e documenti in riassunti intelligenti con l'IA.",
-    url: "https://resumari.vercel.app",
-    images: [{
-      url: "/resumari.png",
-      width: 512,
-      height: 512,
-      alt: "Resumari",
-    }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Resumari - AI Video & YouTube Summarizer",
-    description: "Trasforma video YouTube, PDF e documenti in riassunti intelligenti con l'IA.",
-    images: ["/resumari.png"],
-  },
-  alternates: {
-    canonical: "https://resumari.vercel.app",
-    languages: {
-      "it-IT": "https://resumari.vercel.app",
-    },
-  },
+  // Indirizzo canonico e anteprime social sono di ogni pagina: vedi `pageMetadata`.
   verification: {
     google: "tf4uX6htas5DRNZmJlvoVl2LfQJODZTvRXawiq7BRS0",
   },
@@ -126,14 +102,9 @@ export default function RootLayout({
   return (
     <html lang="it" suppressHydrationWarning data-scroll-behavior="smooth" className="">
       <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
+        <JsonLd data={structuredData} />
         {/* Il preload del logo è gestito da next/image (prop priority): un preload manuale
             punterebbe al PNG originale, scaricandolo inutilmente accanto alla versione ottimizzata. */}
-        <link rel="icon" href="/resumari.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/resumari.png" />
       </head>
       <body className="min-h-screen flex flex-col font-sans">
         <Providers>

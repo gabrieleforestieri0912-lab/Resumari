@@ -67,7 +67,7 @@ incorporate al momento della build):
   - `supabase_host` = il progetto Supabase **reale**;
   - `supabase_key_role: service_role`;
   - `db_users`, `db_api_keys`, `db_rate_limits`, `db_mcp_jobs`, `db_youtube_channels` = `ok` (le migration sono applicate).
-- **SEO**: la sitemap è in `public/sitemap.xml` e referenziata dal `robots.txt`; registra
+- **SEO**: la sitemap è generata da `src/app/sitemap.ts` e referenziata dal `robots.txt`; registra
   il dominio nella **Google Search Console** e invia la sitemap.
 - **MCP**: `https://<dominio>/.well-known/oauth-protected-resource` e
   `https://<dominio>/.well-known/oauth-authorization-server` devono rispondere 200; l'`issuer`

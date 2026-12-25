@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import JsonLd from "@/components/JsonLd";
+import { faqJsonLd } from "@/lib/seo";
 import { toolsExtra } from "@/lib/tools-extra";
 
 // NOTA: i CTA dell'estensione Chrome sono volutamente disattivati nelle
@@ -12,6 +14,7 @@ export default function ToolExtraSections({ slug }: { slug: string }) {
   if (!data) return null;
   return (
     <div className="max-w-3xl mx-auto mt-16 space-y-8">
+      <JsonLd data={faqJsonLd(data.faqs)} />
       <section className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-200 dark:border-zinc-800 p-6">
         <h2 className="text-xl font-black text-gray-900 dark:text-zinc-100 mb-3">
           Cos&apos;è questo strumento
@@ -64,8 +67,8 @@ export default function ToolExtraSections({ slug }: { slug: string }) {
         </h2>
         <div className="flex flex-wrap gap-2">
           {data.related.map((r) => (
-            <Link key={r.href} href={r.href} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-sm font-bold text-gray-700 dark:text-zinc-300 hover:border-purple-300 hover:text-purple-600 transition-all">
-              {r.title}
+            <Link key={r} href={`/tools/${r}`} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-sm font-bold text-gray-700 dark:text-zinc-300 hover:border-purple-300 hover:text-purple-600 transition-all">
+              {toolsExtra[r].name}
             </Link>
           ))}
         </div>

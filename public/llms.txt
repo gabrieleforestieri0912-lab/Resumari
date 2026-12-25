@@ -1,8 +1,8 @@
 # Resumari
 
-> Resumari è una piattaforma di intelligenza artificiale che riassume video YouTube, PDF e documenti in pochi secondi, con trascrizioni automatiche, riassunti intelligenti e una chat interattiva sui contenuti. Offre anche un'estensione Chrome, un server MCP e un'API pubblica per gli sviluppatori.
+> Resumari è una piattaforma web in italiano che riassume e trascrive video YouTube e PDF con l'AI. Si incolla il link di un video e si ricevono trascrizione, riassunto e risposte con il minuto esatto, verificato sulla trascrizione reale. Offre anche un'API REST e un server MCP.
 
-Resumari aiuta professionisti, studenti e creator a risparmiare ore di visione estraendo i concetti chiave da video e documenti. Il sito è in lingua italiana (con alcune sezioni in inglese), il dominio di produzione è https://resumari.vercel.app.
+È pensata per studenti, professionisti e creator che lavorano con video lunghi, anche in lingue diverse dall'italiano. Sito ufficiale: https://resumari.vercel.app.
 
 ## Informazioni chiave
 
@@ -10,33 +10,45 @@ Resumari aiuta professionisti, studenti e creator a risparmiare ore di visione e
 - **Categoria**: strumento AI per produttività, riassunti video e analisi contenuti
 - **Lingua principale**: italiano (it-IT)
 - **Prezzi**: piano gratuito (10 crediti omaggio) e piani a pagamento (Standard €2.99, Pro Pack €4.99, Business €7.99 al mese)
-- **Integrazioni**: estensione Chrome, server MCP (streamable HTTP), API REST pubblica
+- **Integrazioni**: server MCP (Streamable HTTP), API REST pubblica
+- **Prova senza registrazione**: demo nella home
+- **Costi in crediti**: trascrizione 1, risposta in chat 1, trascrizione via API o MCP 2; i video senza sottotitoli non si pagano
+- **Limiti**: servono i sottotitoli del video, anche automatici; solo video YouTube, PDF con testo selezionabile e TXT fino a 4 MB
 
 ## Pagine principali
 
 - [Home](https://resumari.vercel.app/): panoramica del prodotto, funzionalità, demo interattiva e FAQ.
-- [Documentazione](https://resumari.vercel.app/docs): guida completa all'uso di web app, estensione Chrome, crediti, API REST e server MCP.
+- [Documentazione](https://resumari.vercel.app/docs): guida completa all'uso di web app, crediti, API REST e server MCP.
 - [Changelog](https://resumari.vercel.app/changelog): elenco delle modifiche al prodotto, dal più recente.
-- [Strumenti gratuiti](https://resumari.vercel.app/tools): raccolta di free tools per creator YouTube.
+- [Strumenti gratuiti](https://resumari.vercel.app/tools): strumenti nel browser per chi pubblica su YouTube.
 - [MCP Server](https://resumari.vercel.app/mcp): istruzioni per collegare Resumari a ChatGPT, Claude.ai e altri client MCP tramite l'URL `https://resumari.vercel.app/api/mcp`.
-- [API](https://resumari.vercel.app/api-keys): documentazione e gestione delle chiavi API per la trascrizione video programmatica.
+- [API REST](https://resumari.vercel.app/docs#api): trascrizione di video, canali e playlist, con esempi.
+- [Funzionalità](https://resumari.vercel.app/features): cosa fa Resumari, con domande frequenti per ogni funzione.
 - [Prezzi](https://resumari.vercel.app/#pricing): piani di abbonamento e crediti mensili.
 - [Supporto](https://resumari.vercel.app/support): canale di assistenza.
 - [Privacy Policy](https://resumari.vercel.app/privacy): informativa privacy.
 - [Termini di Servizio](https://resumari.vercel.app/terms): termini di servizio.
 
+## Guide
+
+- [Come riassumere un video YouTube con l'AI](https://resumari.vercel.app/guide/riassumere-video-youtube): Per riassumere un video YouTube, copia il link, incollalo in Resumari e chiedi un riassunto. Resumari legge i sottotitoli del video e risponde in italiano con i punti chiave e i minuti da cliccare. Funziona con i video che hanno i sottotitoli, anche quelli automatici.
+- [Come trascrivere un video YouTube in testo](https://resumari.vercel.app/guide/trascrivere-video-youtube): Per trascrivere un video YouTube puoi usare «Mostra trascrizione» nella descrizione del video, oppure incollare il link in Resumari, che recupera il testo con gli orari e lo tiene accanto al video. In entrambi i casi il video deve avere i sottotitoli, anche automatici.
+- [Come riassumere un PDF con l'AI](https://resumari.vercel.app/guide/riassumere-pdf): Per riassumere un PDF con l'AI, apri una chat documenti in Resumari, carica il file (fino a 4 MB) e chiedi cosa ti serve. L'AI legge i primi 16.000 caratteri, circa 2.500 parole: se il documento è più lungo, carica solo la parte che ti interessa.
+- [Come prendere appunti da una videolezione](https://resumari.vercel.app/guide/appunti-da-video-lezioni): Per ricavare appunti da una videolezione su YouTube, incolla il link in Resumari e chiedi prima i capitoli con gli orari, poi i concetti di ogni capitolo, infine un quiz per verificare cosa ricordi. Gli orari ti riportano al punto della lezione da riascoltare.
+- [Come far leggere un video YouTube a ChatGPT e Claude](https://resumari.vercel.app/guide/video-youtube-chatgpt-claude): Per far leggere un video YouTube a ChatGPT o Claude serve il testo del video. Puoi copiare la trascrizione da YouTube e incollarla in chat, oppure collegare un server MCP come Resumari: da quel momento l'assistente recupera da solo la trascrizione di ogni link che gli dai.
+
 ## Strumenti gratuiti
 
-- [YouTube Thumbnail Downloader](https://resumari.vercel.app/tools/thumbnail-downloader): scarica le thumbnail dei video YouTube in tutte le risoluzioni disponibili.
-- [Subtitle Format Converter](https://resumari.vercel.app/tools/subtitle-converter): converti sottotitoli tra i formati SRT, VTT e testo semplice.
-- [Video Script Timer](https://resumari.vercel.app/tools/script-timer): stima la durata di un copione video a diverse velocità di lettura.
-- [Transcript Cleaner](https://resumari.vercel.app/tools/transcript-cleaner): rimuovi timestamp, parole di riempimento ed etichette relatori da una trascrizione.
-- [YouTube Title & Description Counter](https://resumari.vercel.app/tools/title-counter): conteggio caratteri e parole in tempo reale per titoli e descrizioni.
-- [Subtitle Validator](https://resumari.vercel.app/tools/subtitle-validator): controlla i sottotitoli per timecode sovrapposti, velocità di lettura e didascalie vuote.
-- [YouTube Timestamp & Chapter Generator](https://resumari.vercel.app/tools/timestamp-generator): crea capitoli compatibili con YouTube da una trascrizione.
-- [YouTube Earnings Calculator](https://resumari.vercel.app/tools/earnings-calculator): stima i guadagni pubblicitari da visualizzazioni e CPM.
-- [YouTube Tag Generator](https://resumari.vercel.app/tools/tag-generator): genera tag YouTube ottimizzati dall'argomento del video.
-- [Podcast Show Notes Generator](https://resumari.vercel.app/tools/show-notes): crea note show professionali per podcast da una trascrizione.
+- [Pulizia trascrizioni](https://resumari.vercel.app/tools/transcript-cleaner): Incolla una trascrizione e togli timestamp, esitazioni, intercalari ed etichette dei relatori. Gratis, nel browser, senza registrazione.
+- [Scarica thumbnail YouTube](https://resumari.vercel.app/tools/thumbnail-downloader): Incolla il link di un video o di uno Short e scarica la copertina in tutte le qualità disponibili, fino a 1280x720. Gratis e senza registrazione.
+- [Convertitore di sottotitoli](https://resumari.vercel.app/tools/subtitle-converter): Converti i sottotitoli da SRT a VTT, da VTT a SRT o in testo semplice. Legge anche i VTT di YouTube. Gratis, nel browser, senza caricare file.
+- [Generatore di tag YouTube](https://resumari.vercel.app/tools/tag-generator): Scrivi l’argomento del video e ottieni tag in italiano, con il conteggio dei 500 caratteri come lo calcola YouTube. Gratis e senza registrazione.
+- [Calcolo guadagni YouTube](https://resumari.vercel.app/tools/earnings-calculator): Stima quanto si guadagna su YouTube da visualizzazioni, CPM e nicchia: RPM, guadagno per video e al mese. Calcolatore gratuito in italiano.
+- [Controllo sottotitoli](https://resumari.vercel.app/tools/subtitle-validator): Trova nei file SRT e VTT tempi sovrapposti, didascalie vuote, troppo brevi o troppo veloci da leggere. Gratis, nel browser, senza registrazione.
+- [Generatore di capitoli YouTube](https://resumari.vercel.app/tools/timestamp-generator): Crea i capitoli da incollare nella descrizione del video e controlla che rispettino le regole di YouTube: 0:00 iniziale, ordine e durata minima.
+- [Durata di un copione video](https://resumari.vercel.app/tools/script-timer): Incolla il copione e scopri quanto dura il video a 120, 150 o 180 parole al minuto, con conteggio di parole e caratteri. Gratis, nel browser.
+- [Contatore caratteri per YouTube](https://resumari.vercel.app/tools/title-counter): Conta in tempo reale i caratteri di titolo e descrizione YouTube, con i limiti di 100 e 5000 e l’anteprima nei risultati. Gratis, senza registrazione.
+- [Show notes per podcast](https://resumari.vercel.app/tools/show-notes): Trasforma la trascrizione di un podcast in note di episodio con capitoli e parole chiave. Tre modelli pronti, gratis e senza registrazione.
 
 ## API e MCP
 

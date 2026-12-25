@@ -1,15 +1,16 @@
-'use client'
-
-import { useEffect } from "react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Breadcrumb from "../../components/Breadcrumb";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Termini di Servizio",
+  description:
+    "Le regole per usare Resumari: account, piani e pagamenti, uso consentito, proprietà intellettuale e responsabilità. Testo completo in italiano.",
+  path: "/terms",
+});
 
 export default function TermsOfService() {
-  useEffect(() => {
-    document.title = "Termini di Servizio | Resumari";
-  }, []);
-
   return (
     <div className="min-h-screen bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100">
       <Navbar />

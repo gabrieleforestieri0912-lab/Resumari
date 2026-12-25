@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { pageMetadata } from "@/lib/seo";
 import { docsMono, MONO } from "@/components/docs/mono";
 import {
   RELEASES,
@@ -10,12 +10,12 @@ import {
   type Release,
 } from "@/lib/changelog";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Changelog",
   description:
-    "Tutte le modifiche a Resumari, dal più recente: nuove funzioni, miglioramenti e correzioni della web app, dell'estensione Chrome, delle API e del server MCP.",
-  alternates: { canonical: "https://resumari.vercel.app/changelog" },
-};
+    "Tutte le modifiche a Resumari, dalla più recente: nuove funzioni, miglioramenti e correzioni della web app, delle API e del server MCP.",
+  path: "/changelog",
+});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

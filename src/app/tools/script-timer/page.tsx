@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ToolExtraSections from "@/components/tools/ToolExtraSections";
 import Breadcrumb from "@/components/Breadcrumb";
+import { toolsExtra } from "@/lib/tools-extra";
 import { Clock, FileText } from "lucide-react";
 
 const WPM = { slow: 120, average: 150, fast: 180 };
@@ -35,13 +36,13 @@ export default function ScriptTimerPage() {
       <Navbar />
       <main className="pt-32 pb-24 px-6">
         <div className="max-w-3xl mx-auto">
-          <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Strumenti", href: "/tools" }, { label: "Video Script Timer" }]} className="mb-6" />
+          <Breadcrumb items={[{ label: "Home", href: "/" }, { label: "Strumenti", href: "/tools" }, { label: toolsExtra["script-timer"].name }]} className="mb-6" />
           <div className="text-center mb-12">
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-50 dark:bg-purple-950/40 border border-purple-200 text-purple-700 dark:text-purple-300 text-xs font-bold uppercase tracking-wider mb-6">
               Strumento
             </div>
             <h1 className="text-3xl md:text-4xl font-black text-gray-900 dark:text-zinc-100 mb-4">
-              Video Script Timer
+              {toolsExtra["script-timer"].name}
             </h1>
             <p className="text-gray-500 dark:text-zinc-400">
               Incolla il tuo copione e ottieni la durata stimata del video a velocità

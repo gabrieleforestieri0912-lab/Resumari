@@ -99,7 +99,7 @@ export default function Navbar() {
   const displayName = user?.name || user?.email?.split("@")[0] || "Utente";
 
   const navLinks: NavLink[] = [
-    { href: "/tools", label: "Free Tools" },
+    { href: "/tools", label: "Strumenti" },
     { href: "/api-keys", label: "API Keys" },
     { href: "/mcp", label: "MCP" },
     { href: "/#steps", label: "Come funziona" },
@@ -243,6 +243,8 @@ export default function Navbar() {
 
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          aria-label={mobileMenuOpen ? "Chiudi il menu" : "Apri il menu"}
+          aria-expanded={mobileMenuOpen}
           className="lg:hidden p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-600 dark:text-gray-300 transition-colors"
         >
           {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}

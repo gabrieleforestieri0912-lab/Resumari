@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ChevronDown, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { faqData } from "@/lib/faq";
@@ -49,6 +49,7 @@ export default function Faq() {
                 <button
                   className="w-full flex justify-between items-center p-4 text-left cursor-pointer"
                   onClick={() => setActiveIndex(isActive ? null : index)}
+                  aria-expanded={isActive}
                 >
                   <span
                     className={`text-sm font-bold transition-colors duration-300 ${isActive ? "text-purple-700 dark:text-purple-400" : "text-gray-900 dark:text-gray-100 group-hover:text-purple-600 dark:group-hover:text-purple-400"}`}
@@ -62,21 +63,18 @@ export default function Faq() {
                   </div>
                 </button>
 
-                <AnimatePresence>
-                  {isActive && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: "easeInOut" }}
-                      className="overflow-hidden"
-                    >
-                      <div className="px-4 pb-4 text-sm text-gray-600 dark:text-gray-300 leading-relaxed border-t border-gray-50 dark:border-zinc-800 pt-3 mt-1">
-                        {item.answer}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {/* Sempre nell'HTML: chi non apre la domanda (motori e AI) legge comunque la risposta. */}
+                <motion.div
+                  initial={false}
+                  animate={{ height: isActive ? "auto" : 0, opacity: isActive ? 1 : 0 }}
+                  transition={{ duration: 0.3, ease: "easeInOut" }}
+                  className="overflow-hidden"
+                  inert={!isActive}
+                >
+                  <div className="px-4 pb-4 text-sm text-gray-600 dark:text-gray-300 leading-relaxed border-t border-gray-50 dark:border-zinc-800 pt-3 mt-1">
+                    {item.answer}
+                  </div>
+                </motion.div>
               </motion.div>
             );
           })}
